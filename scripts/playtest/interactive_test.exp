@@ -1,0 +1,141 @@
+#!/usr/bin/expect -f
+# Interactive playtest script using expect
+# Usage: ./interactive_test.exp [host] [port]
+
+set host [lindex $argv 0]
+set port [lindex $argv 1]
+
+if {$host eq ""} { set host "localhost" }
+if {$port eq ""} { set port "4000" }
+
+set timeout 10
+
+puts "=== Lost Dutchman Mine Navigation Test ==="
+puts "Connecting to $host:$port..."
+
+spawn telnet $host $port
+
+expect {
+    "Username" { }
+    timeout { puts "Connection timeout"; exit 1 }
+}
+
+# Login with test account
+send "navtest\r"
+expect {
+    "Password:" {
+        send "testpass1\r"
+        expect {
+            "Welcome back" { puts "\nLogged in successfully" }
+            "Invalid" {
+                puts "\nCreating new account..."
+                expect "Username"
+                send "new\r"
+                expect "Username:"
+                send "navtest\r"
+                expect "password"
+                send "testpass1\r"
+                expect "Confirm"
+                send "testpass1\r"
+                expect "name:"
+                send "NavTester\r"
+                expect "Welcome"
+            }
+        }
+    }
+    "new" {
+        puts "\nCreating new account..."
+        send "new\r"
+        expect "Username:"
+        send "navtest\r"
+        expect "password"
+        send "testpass1\r"
+        expect "Confirm"
+        send "testpass1\r"
+        expect "name:"
+        send "NavTester\r"
+        expect "Welcome"
+    }
+}
+
+# Wait for initial room display
+sleep 1
+
+puts "\n\n=== STARTING NAVIGATION TESTS ===\n"
+
+# Look at starting room
+send "look\r"
+expect "Town Square"
+puts "Starting in Town Square - OK"
+
+# Test NORTH (should go to Saloon)
+puts "\n--- Testing NORTH from Town Square ---"
+puts "Description says: Saloon is to the north"
+send "north\r"
+expect {
+    "Saloon" { puts "PASS: Went to Saloon" }
+    "Desert" { puts "FAIL: Went to Desert Road instead!" }
+    "Mercantile" { puts "FAIL: Went to Mercantile instead!" }
+    "Livery" { puts "FAIL: Went to Livery instead!" }
+    timeout { puts "TIMEOUT" }
+}
+
+# Go back
+send "south\r"
+expect "Town Square"
+
+# Test SOUTH (should go to Desert Road)
+puts "\n--- Testing SOUTH from Town Square ---"
+puts "Description says: Road leads south to desert"
+send "south\r"
+expect {
+    "Desert Road" { puts "PASS: Went to Desert Road" }
+    "Saloon" { puts "FAIL: Went to Saloon instead!" }
+    "Mercantile" { puts "FAIL: Went to Mercantile instead!" }
+    "Livery" { puts "FAIL: Went to Livery instead!" }
+    timeout { puts "TIMEOUT" }
+}
+
+# Go back
+send "north\r"
+expect "Town Square"
+
+# Test EAST (should go to Mercantile)
+puts "\n--- Testing EAST from Town Square ---"
+puts "Description says: Mercantile is to the east"
+send "east\r"
+expect {
+    "Mercantile" { puts "PASS: Went to Mercantile" }
+    "Livery" { puts "FAIL: Went to Livery instead!" }
+    "Saloon" { puts "FAIL: Went to Saloon instead!" }
+    "Desert" { puts "FAIL: Went to Desert Road instead!" }
+    timeout { puts "TIMEOUT" }
+}
+
+# Go back
+send "west\r"
+expect "Town Square"
+
+# Test WEST (should go to Livery)
+puts "\n--- Testing WEST from Town Square ---"
+puts "Description says: Livery is to the west"
+send "west\r"
+expect {
+    "Livery" { puts "PASS: Went to Livery Stable" }
+    "Mercantile" { puts "FAIL: Went to Mercantile instead!" }
+    "Saloon" { puts "FAIL: Went to Saloon instead!" }
+    "Desert" { puts "FAIL: Went to Desert Road instead!" }
+    timeout { puts "TIMEOUT" }
+}
+
+# Go back
+send "east\r"
+expect "Town Square"
+
+puts "\n\n=== NAVIGATION TESTS COMPLETE ===\n"
+
+# Quit
+send "quit\r"
+expect eof
+
+puts "Test session ended."

@@ -1,0 +1,329 @@
+"""Client connection handling for Lost Dutchman Mine MUD."""
+
+import asyncio
+import logging
+from typing import Optional, Callable, Awaitable
+from enum import Enum, auto
+
+logger = logging.getLogger(__name__)
+
+# Telnet protocol constants
+IAC = bytes([255])   # Interpret As Command
+WILL = bytes([251])  # Will option
+WONT = bytes([252])  # Won't option
+DO = bytes([253])    # Do option
+DONT = bytes([254])  # Don't option
+ECHO = bytes([1])    # Echo option
+
+
+class ConnectionState(Enum):
+    """States for client connection."""
+    CONNECTED = auto()
+    LOGIN_USERNAME = auto()
+    LOGIN_PASSWORD = auto()
+    CREATE_USERNAME = auto()
+    CREATE_PASSWORD = auto()
+    CREATE_PASSWORD_CONFIRM = auto()
+    CREATE_CHARACTER_NAME = auto()
+    PLAYING = auto()
+    DISCONNECTED = auto()
+
+
+class ClientConnection:
+    """Represents a single client connection."""
+
+    def __init__(
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+        connection_id: int,
+    ):
+        self.reader = reader
+        self.writer = writer
+        self.connection_id = connection_id
+        self.state = ConnectionState.CONNECTED
+        self.player_id: Optional[int] = None
+        self.character_id: Optional[int] = None
+        self.username: Optional[str] = None
+        self._pending_input: Optional[str] = None  # For multi-step processes
+
+        # Get client address
+        peername = writer.get_extra_info("peername")
+        self.address = f"{peername[0]}:{peername[1]}" if peername else "unknown"
+
+    async def send(self, message: str, newline: bool = True) -> None:
+        """Send a message to the client.
+
+        Args:
+            message: Text to send
+            newline: Whether to append newline
+        """
+        try:
+            if newline:
+                message = message + "\r\n"
+            self.writer.write(message.encode("utf-8"))
+            await self.writer.drain()
+        except Exception as e:
+            logger.error(f"Error sending to {self.address}: {e}")
+            self.state = ConnectionState.DISCONNECTED
+
+    async def send_prompt(self, prompt: str = "> ") -> None:
+        """Send a command prompt to the client."""
+        await self.send(prompt, newline=False)
+
+    async def _set_echo(self, enabled: bool) -> None:
+        """Enable or disable server-side echo (for password hiding).
+
+        When we send WILL ECHO, we're telling the client that WE will handle
+        echoing, so the client should stop local echo. This hides passwords.
+
+        When we send WONT ECHO, we're telling the client we won't echo,
+        so the client should resume local echo.
+
+        Args:
+            enabled: True to enable local echo (normal), False to disable (password mode)
+        """
+        try:
+            if enabled:
+                # Tell client we WON'T echo (so client should echo locally)
+                self.writer.write(IAC + WONT + ECHO)
+            else:
+                # Tell client we WILL echo (so client should NOT echo locally)
+                self.writer.write(IAC + WILL + ECHO)
+            await self.writer.drain()
+        except Exception as e:
+            logger.debug(f"Error setting echo mode: {e}")
+
+    async def readline_password(self) -> Optional[str]:
+        """Read a password with asterisk masking.
+
+        Returns:
+            Password string or None if connection closed
+        """
+        # Disable client echo
+        await self._set_echo(False)
+
+        try:
+            password = ""
+            while True:
+                # Read one byte at a time
+                try:
+                    data = await asyncio.wait_for(
+                        self.reader.read(1),
+                        timeout=300.0
+                    )
+                except asyncio.TimeoutError:
+                    await self.send("\r\nConnection timed out.")
+                    return None
+
+                if not data:
+                    return None
+
+                byte = data[0]
+
+                # Handle telnet IAC sequences
+                if byte == 255:
+                    # Read the command and option bytes
+                    try:
+                        cmd = await self.reader.read(1)
+                        opt = await self.reader.read(1)
+                    except Exception:
+                        pass
+                    continue
+
+                # Enter/Return key (CR or LF)
+                if byte in (13, 10):
+                    # Consume any following LF after CR
+                    if byte == 13:
+                        # Peek for LF
+                        try:
+                            next_byte = await asyncio.wait_for(
+                                self.reader.read(1),
+                                timeout=0.1
+                            )
+                            if next_byte and next_byte[0] != 10:
+                                # Not LF, this shouldn't happen but handle it
+                                pass
+                        except asyncio.TimeoutError:
+                            pass
+                    await self.send("")  # New line
+                    break
+
+                # Backspace (BS or DEL)
+                if byte in (8, 127):
+                    if password:
+                        password = password[:-1]
+                        # Erase the asterisk: backspace, space, backspace
+                        self.writer.write(b'\b \b')
+                        await self.writer.drain()
+                    continue
+
+                # Printable character
+                if 32 <= byte < 127:
+                    password += chr(byte)
+                    # Echo asterisk
+                    self.writer.write(b'*')
+                    await self.writer.drain()
+
+            return password
+
+        finally:
+            # Re-enable client echo
+            await self._set_echo(True)
+
+    async def readline(self) -> Optional[str]:
+        """Read a line of input from the client.
+
+        Returns:
+            Input string or None if connection closed
+        """
+        try:
+            data = await asyncio.wait_for(
+                self.reader.readline(),
+                timeout=300.0  # 5 minute timeout
+            )
+            if not data:
+                return None
+
+            # Decode and clean input
+            line = data.decode("utf-8", errors="ignore").strip()
+
+            # Handle telnet control sequences (strip them)
+            # IAC (255) followed by command bytes
+            cleaned = ""
+            i = 0
+            while i < len(line):
+                if ord(line[i]) == 255 and i + 2 < len(line):
+                    i += 3  # Skip IAC + command + option
+                elif ord(line[i]) >= 32 or line[i] in "\t":
+                    cleaned += line[i]
+                    i += 1
+                else:
+                    i += 1
+            return cleaned.strip()
+
+        except asyncio.TimeoutError:
+            await self.send("Connection timed out due to inactivity.")
+            return None
+        except Exception as e:
+            logger.error(f"Error reading from {self.address}: {e}")
+            return None
+
+    async def close(self) -> None:
+        """Close the connection."""
+        self.state = ConnectionState.DISCONNECTED
+        try:
+            self.writer.close()
+            await self.writer.wait_closed()
+        except Exception as e:
+            logger.debug(f"Error closing connection {self.address}: {e}")
+
+    def __repr__(self) -> str:
+        return f"<ClientConnection {self.connection_id} from {self.address}>"
+
+
+class ConnectionManager:
+    """Manages all client connections."""
+
+    def __init__(self):
+        self._connections: dict[int, ClientConnection] = {}
+        self._next_id = 1
+        self._lock = asyncio.Lock()
+
+    async def add(
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+    ) -> ClientConnection:
+        """Add a new connection.
+
+        Args:
+            reader: Stream reader
+            writer: Stream writer
+
+        Returns:
+            New ClientConnection instance
+        """
+        async with self._lock:
+            conn_id = self._next_id
+            self._next_id += 1
+
+        conn = ClientConnection(reader, writer, conn_id)
+        self._connections[conn_id] = conn
+        logger.info(f"New connection: {conn}")
+        return conn
+
+    async def remove(self, connection: ClientConnection) -> None:
+        """Remove a connection.
+
+        Args:
+            connection: Connection to remove
+        """
+        if connection.connection_id in self._connections:
+            del self._connections[connection.connection_id]
+            await connection.close()
+            logger.info(f"Connection removed: {connection}")
+
+    def get_by_player_id(self, player_id: int) -> Optional[ClientConnection]:
+        """Get connection by player ID.
+
+        Args:
+            player_id: Player database ID
+
+        Returns:
+            ClientConnection or None
+        """
+        for conn in self._connections.values():
+            if conn.player_id == player_id:
+                return conn
+        return None
+
+    def get_by_character_id(self, character_id: int) -> Optional[ClientConnection]:
+        """Get connection by character ID.
+
+        Args:
+            character_id: Character database ID
+
+        Returns:
+            ClientConnection or None
+        """
+        for conn in self._connections.values():
+            if conn.character_id == character_id:
+                return conn
+        return None
+
+    def get_playing_connections(self) -> list[ClientConnection]:
+        """Get all connections in PLAYING state.
+
+        Returns:
+            List of active playing connections
+        """
+        return [
+            conn for conn in self._connections.values()
+            if conn.state == ConnectionState.PLAYING
+        ]
+
+    async def broadcast(
+        self,
+        message: str,
+        exclude: Optional[ClientConnection] = None,
+    ) -> None:
+        """Broadcast a message to all playing connections.
+
+        Args:
+            message: Message to send
+            exclude: Connection to exclude from broadcast
+        """
+        for conn in self.get_playing_connections():
+            if conn != exclude:
+                await conn.send(message)
+
+    @property
+    def count(self) -> int:
+        """Get number of active connections."""
+        return len(self._connections)
+
+    @property
+    def playing_count(self) -> int:
+        """Get number of players in game."""
+        return len(self.get_playing_connections())

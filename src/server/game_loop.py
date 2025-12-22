@@ -1,0 +1,253 @@
+"""Main game loop for Lost Dutchman Mine MUD."""
+
+import asyncio
+import logging
+from typing import Optional
+
+from sqlalchemy import select
+
+from src.database.connection import get_database
+from src.database.models import Character
+from src.game.time_system import get_game_time
+from src.game.room import get_room_manager
+from src.game.survival import get_survival_system
+from .connection import ClientConnection, ConnectionManager, ConnectionState
+from .command_parser import registry
+from .login_handler import handle_login_flow
+from .output_formatter import formatter
+
+# Import commands to register them
+import src.commands.basic  # noqa: F401
+import src.commands.inventory  # noqa: F401
+import src.commands.economy  # noqa: F401
+import src.commands.wilderness  # noqa: F401
+import src.commands.activities  # noqa: F401
+import src.commands.combat  # noqa: F401
+
+logger = logging.getLogger(__name__)
+
+# Global connection manager
+_connection_manager: Optional[ConnectionManager] = None
+
+
+def get_connection_manager() -> ConnectionManager:
+    """Get the global connection manager."""
+    if _connection_manager is None:
+        raise RuntimeError("Connection manager not initialized.")
+    return _connection_manager
+
+
+async def handle_client(
+    reader: asyncio.StreamReader,
+    writer: asyncio.StreamWriter,
+) -> None:
+    """Handle a single client connection.
+
+    Args:
+        reader: Stream reader
+        writer: Stream writer
+    """
+    manager = get_connection_manager()
+    conn = await manager.add(reader, writer)
+
+    try:
+        # Handle login/registration
+        success = await handle_login_flow(conn)
+
+        if not success:
+            await manager.remove(conn)
+            return
+
+        # Show initial room
+        from src.commands.basic import cmd_look
+        from src.server.command_parser import ParsedCommand
+        await cmd_look(conn, ParsedCommand("look", [], "", "look"))
+
+        # Main game loop
+        while conn.state == ConnectionState.PLAYING:
+            await conn.send_prompt("\n> ")
+
+            line = await conn.readline()
+            if line is None:
+                break
+
+            if not line.strip():
+                continue
+
+            # Execute command
+            handled = await registry.execute(conn, line)
+            if not handled:
+                await conn.send(f"I don't understand '{line}'. Type 'help' for commands.")
+
+            # Check if disconnected by command
+            if conn.state == ConnectionState.DISCONNECTED:
+                break
+
+    except Exception as e:
+        logger.exception(f"Error handling client {conn.address}: {e}")
+        await conn.send(formatter.error("An unexpected error occurred."))
+
+    finally:
+        logger.info(f"Client disconnecting: {conn.address}")
+        await manager.remove(conn)
+
+
+async def survival_tick() -> None:
+    """Apply survival stat decay to all online players.
+
+    Called periodically to update hunger, thirst, and fatigue.
+    Also advances weather simulation and processes status effects.
+    """
+    from src.game.weather import get_weather_system
+    from src.game.status_effects import get_status_system
+
+    manager = get_connection_manager()
+    survival = get_survival_system()
+    room_manager = get_room_manager()
+    db = get_database()
+    weather = get_weather_system()
+    game_time = get_game_time()
+    status_system = get_status_system()
+
+    # Tick weather
+    weather_msg = weather.tick(is_day=not game_time.is_night)
+    if weather_msg:
+        # Broadcast weather change to all players
+        await manager.broadcast(f"\n{weather_msg}")
+
+    playing = manager.get_playing_connections()
+    if not playing:
+        return
+
+    async with db.session() as session:
+        for conn in playing:
+            if not conn.character_id:
+                continue
+
+            # Get character
+            result = await session.execute(
+                select(Character).where(Character.id == conn.character_id)
+            )
+            character = result.scalar_one_or_none()
+
+            if not character:
+                continue
+
+            # Get current room for terrain info
+            room = await room_manager.get_room(session, character.current_room_id)
+            terrain = room.terrain if room else None
+
+            # Get weather thirst multiplier
+            weather_mult = weather.get_current().thirst_multiplier
+
+            # Apply stat decay
+            died, messages = survival.apply_stat_decay(
+                character, terrain, weather_thirst_mult=weather_mult
+            )
+
+            # Process status effects (poison, wounds, etc.)
+            effect_results = status_system.process_tick(conn.character_id)
+            for effect_result in effect_results:
+                if effect_result["damage"] > 0:
+                    character.health = max(0, character.health - effect_result["damage"])
+                    if character.health == 0:
+                        died = True
+                if effect_result["message"]:
+                    messages.append(effect_result["message"])
+
+            # Send warning messages to player
+            for msg in messages:
+                try:
+                    await conn.send(f"\n{msg}")
+                except Exception:
+                    pass
+
+            if died:
+                # Handle death (for now just reset stats)
+                character.health = 100
+                character.hunger = 50
+                character.thirst = 50
+                character.fatigue = 0
+                character.current_room_id = 1  # Reset to town square
+                try:
+                    await conn.send("\nYou have died and been brought back to town.")
+                    await conn.send("A kind stranger found you and nursed you back to health.")
+                except Exception:
+                    pass
+
+        await session.commit()
+
+
+async def survival_tick_loop() -> None:
+    """Run the survival tick loop."""
+    # Tick every 30 seconds (real time)
+    while True:
+        await asyncio.sleep(30)
+        try:
+            await survival_tick()
+        except Exception as e:
+            logger.error(f"Error in survival tick: {e}")
+
+
+async def start_server(host: str, port: int) -> asyncio.Server:
+    """Start the game server.
+
+    Args:
+        host: Host to bind to
+        port: Port to listen on
+
+    Returns:
+        Server instance
+    """
+    from src.game.wilderness import get_wilderness_manager
+
+    global _connection_manager
+    _connection_manager = ConnectionManager()
+
+    # Start the game time system
+    game_time = get_game_time()
+    game_time.start()
+    logger.info("Game time system started")
+
+    # Start the survival tick loop
+    asyncio.create_task(survival_tick_loop())
+    logger.info("Survival tick system started")
+
+    # Preload town rooms into cache
+    db = get_database()
+    room_manager = get_room_manager()
+    async with db.session() as session:
+        count = await room_manager.preload_rooms(session, room_type="town")
+        logger.info(f"Preloaded {count} town rooms")
+
+    # Initialize wilderness map
+    wilderness = get_wilderness_manager()
+    async with db.session() as session:
+        wilderness_map = await wilderness.initialize(session, seed=42)
+        logger.info(f"Wilderness initialized: {wilderness_map.width}x{wilderness_map.height}")
+        if wilderness_map.lost_dutchman_location:
+            logger.info(f"Lost Dutchman Mine at: {wilderness_map.lost_dutchman_location}")
+
+    server = await asyncio.start_server(
+        handle_client,
+        host,
+        port,
+    )
+
+    addr = server.sockets[0].getsockname()
+    logger.info(f"Server started on {addr[0]}:{addr[1]}")
+
+    return server
+
+
+async def run_server(host: str = "0.0.0.0", port: int = 4000) -> None:
+    """Run the game server until interrupted.
+
+    Args:
+        host: Host to bind to
+        port: Port to listen on
+    """
+    server = await start_server(host, port)
+
+    async with server:
+        await server.serve_forever()

@@ -1,0 +1,293 @@
+"""Login and character creation flow for Lost Dutchman Mine MUD."""
+
+import logging
+from typing import Optional, Tuple
+
+from src.database.connection import get_database
+from src.database.models import Player, Character
+from .connection import ClientConnection, ConnectionState
+from .auth import (
+    authenticate_player,
+    create_player,
+    create_character,
+    get_character,
+    create_session,
+)
+from .output_formatter import formatter
+
+logger = logging.getLogger(__name__)
+
+# ASCII art banner
+WELCOME_BANNER = r"""
+╔═════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                     ║
+║                         ██╗      ██████╗ ███████╗████████╗                          ║
+║                         ██║     ██╔═══██╗██╔════╝╚══██╔══╝                          ║
+║                         ██║     ██║   ██║███████╗   ██║                             ║
+║                         ██║     ██║   ██║╚════██║   ██║                             ║
+║                         ███████╗╚██████╔╝███████║   ██║                             ║
+║                         ╚══════╝ ╚═════╝ ╚══════╝   ╚═╝                             ║
+║                                                                                     ║
+║ ██████╗ ██╗   ██╗████████╗ ██████╗██╗  ██╗███╗   ███╗ █████╗ ███╗   ██╗ ██╗███████╗ ║
+║ ██╔══██╗██║   ██║╚══██╔══╝██╔════╝██║  ██║████╗ ████║██╔══██╗████╗  ██║ ╚═╝██╔════╝ ║
+║ ██║  ██║██║   ██║   ██║   ██║     ███████║██╔████╔██║███████║██╔██╗ ██║    ███████╗ ║
+║ ██║  ██║██║   ██║   ██║   ██║     ██╔══██║██║╚██╔╝██║██╔══██║██║╚██╗██║    ╚════██║ ║
+║ ██████╔╝╚██████╔╝   ██║   ╚██████╗██║  ██║██║ ╚═╝ ██║██║  ██║██║ ╚████║    ███████║ ║
+║ ╚═════╝  ╚═════╝    ╚═╝    ╚═════╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝    ╚══════╝ ║
+║                                                                                     ║
+║                       ███╗   ███╗██╗███╗   ██╗███████╗                              ║
+║                       ████╗ ████║██║████╗  ██║██╔════╝                              ║
+║                       ██╔████╔██║██║██╔██╗ ██║█████╗                                ║
+║                       ██║╚██╔╝██║██║██║╚██╗██║██╔══╝                                ║
+║                       ██║ ╚═╝ ██║██║██║ ╚████║███████╗                              ║
+║                       ╚═╝     ╚═╝╚═╝╚═╝  ╚═══╝╚══════╝                              ║
+║                                                                                     ║
+║                  A Multi-User Dungeon set in 1860s Arizona                          ║
+║                          Seek gold. Stake your claim.                               ║
+║                                                                                     ║
+╚═════════════════════════════════════════════════════════════════════════════════════╝
+"""
+
+
+async def show_welcome(conn: ClientConnection) -> None:
+    """Display the welcome screen.
+
+    Args:
+        conn: Client connection
+    """
+    await conn.send(WELCOME_BANNER)
+    await conn.send("")
+    await conn.send("Welcome, prospector! The year is 1865, and tales of gold")
+    await conn.send("in the Superstition Mountains have drawn you to Goldfield, Arizona.")
+    await conn.send("")
+    await conn.send("Enter 'new' to create a new account, or your username to log in.")
+    await conn.send("")
+
+
+async def handle_login_flow(conn: ClientConnection) -> bool:
+    """Handle the complete login/registration flow.
+
+    Args:
+        conn: Client connection
+
+    Returns:
+        True if login successful, False if connection should close
+    """
+    await show_welcome(conn)
+
+    while True:
+        conn.state = ConnectionState.LOGIN_USERNAME
+        await conn.send_prompt("Username (or 'new'): ")
+
+        username = await conn.readline()
+        if username is None:
+            return False
+
+        if username.lower() == "new":
+            # Registration flow
+            result = await handle_registration(conn)
+            if result:
+                return True
+            continue  # Go back to login prompt if registration failed
+
+        if not username:
+            continue
+
+        # Login flow
+        conn.state = ConnectionState.LOGIN_PASSWORD
+        await conn.send_prompt("Password: ")
+
+        password = await conn.readline_password()
+        if password is None:
+            return False
+
+        # Authenticate
+        db = get_database()
+        async with db.session() as session:
+            player, error = await authenticate_player(session, username, password)
+
+            if player is None:
+                await conn.send(formatter.error(error))
+                await conn.send("")
+                continue
+
+            # Check for character
+            character = await get_character(session, player)
+
+            if character is None:
+                # Need to create character
+                await conn.send("")
+                await conn.send("You don't have a character yet. Let's create one!")
+                character = await handle_character_creation(conn, session, player)
+                if character is None:
+                    continue
+
+            # Create session
+            await create_session(session, player)
+
+            # Set connection state
+            conn.player_id = player.id
+            conn.character_id = character.id
+            conn.username = player.username
+            conn.state = ConnectionState.PLAYING
+
+            await conn.send("")
+            await conn.send(formatter.success(f"Welcome back, {character.name}!"))
+            await conn.send("")
+
+            return True
+
+
+async def handle_registration(conn: ClientConnection) -> bool:
+    """Handle new player registration.
+
+    Args:
+        conn: Client connection
+
+    Returns:
+        True if registration and login successful
+    """
+    await conn.send("")
+    await conn.send("=== New Prospector Registration ===")
+    await conn.send("")
+
+    # Get username
+    conn.state = ConnectionState.CREATE_USERNAME
+    await conn.send("Choose a username (3-20 characters, letters/numbers/underscores):")
+    await conn.send_prompt("Username: ")
+
+    username = await conn.readline()
+    if username is None:
+        return False
+
+    if not username:
+        await conn.send(formatter.error("Registration cancelled."))
+        return False
+
+    # Get password
+    conn.state = ConnectionState.CREATE_PASSWORD
+    await conn.send_prompt("Choose a password (6+ characters): ")
+
+    password = await conn.readline_password()
+    if password is None:
+        return False
+
+    # Confirm password
+    conn.state = ConnectionState.CREATE_PASSWORD_CONFIRM
+    await conn.send_prompt("Confirm password: ")
+
+    password_confirm = await conn.readline_password()
+    if password_confirm is None:
+        return False
+
+    if password != password_confirm:
+        await conn.send(formatter.error("Passwords don't match."))
+        return False
+
+    # Create account
+    db = get_database()
+    async with db.session() as session:
+        player, error = await create_player(session, username, password)
+
+        if player is None:
+            await conn.send(formatter.error(error))
+            return False
+
+        await conn.send(formatter.success("Account created!"))
+        await conn.send("")
+
+        # Create character
+        character = await handle_character_creation(conn, session, player)
+        if character is None:
+            return False
+
+        # Create session and set connection state
+        await create_session(session, player)
+
+        conn.player_id = player.id
+        conn.character_id = character.id
+        conn.username = player.username
+        conn.state = ConnectionState.PLAYING
+
+        await conn.send("")
+        await conn.send(formatter.success(f"Welcome to Goldfield, {character.name}!"))
+        await conn.send("Type 'help' for a list of commands.")
+        await conn.send("")
+
+        return True
+
+
+async def give_starting_equipment(session, character_id: int) -> None:
+    """Give a new character their starting equipment.
+
+    Args:
+        session: Database session
+        character_id: Character ID
+    """
+    from src.database.models import CharacterInventory
+
+    # Starting items: canteen, beef jerky x3, hunting knife
+    starting_items = [
+        (10, 1, 100),   # Canteen
+        (30, 3, 100),   # Beef Jerky x3
+        (21, 1, 100),   # Hunting Knife
+    ]
+
+    for item_id, quantity, condition in starting_items:
+        inv_item = CharacterInventory(
+            character_id=character_id,
+            item_definition_id=item_id,
+            quantity=quantity,
+            condition=condition,
+            is_equipped=False,
+        )
+        session.add(inv_item)
+
+    await session.flush()
+
+
+async def handle_character_creation(
+    conn: ClientConnection,
+    session,
+    player: Player,
+) -> Optional[Character]:
+    """Handle character creation.
+
+    Args:
+        conn: Client connection
+        session: Database session
+        player: Player account
+
+    Returns:
+        Character or None if cancelled
+    """
+    await conn.send("")
+    await conn.send("=== Create Your Character ===")
+    await conn.send("")
+    await conn.send("What shall we call you, prospector?")
+    await conn.send("(2-20 characters, letters and spaces only)")
+
+    conn.state = ConnectionState.CREATE_CHARACTER_NAME
+    await conn.send_prompt("Character name: ")
+
+    name = await conn.readline()
+    if name is None or not name:
+        await conn.send(formatter.error("Character creation cancelled."))
+        return None
+
+    character, error = await create_character(session, player, name)
+
+    if character is None:
+        await conn.send(formatter.error(error))
+        return None
+
+    # Give starting equipment
+    await give_starting_equipment(session, character.id)
+
+    await conn.send("")
+    await conn.send(f"You arrive in Goldfield with $50 in your pocket,")
+    await conn.send("a canteen, some jerky, and a hunting knife.")
+    await conn.send("Dreams of striking it rich fill your head.")
+    await conn.send("")
+
+    return character
