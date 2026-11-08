@@ -32,6 +32,7 @@ async def check_for_encounter(conn: ClientConnection, terrain: str, is_night: bo
         enemy = combat_system.create_enemy(EnemyType.BANDIT, is_wanted=True)
         enemy.name = wanted.name
         enemy.bounty = wanted.bounty
+        enemy.criminal_id = wanted.id
 
         # Harder based on danger level
         enemy.health = 30 + (wanted.danger_level * 15)
@@ -107,6 +108,42 @@ async def _get_character_weapon(session, character_id: int) -> tuple:
     weapon_id = other_weapon.item_definition_id if other_weapon else None
 
     return has_revolver, has_ammo, weapon_id, ammo_item
+
+
+def _record_capture(character_id: int, result) -> None:
+    """Record a slain outlaw as captured so its bounty can be collected."""
+    if not result.bounty_earned:
+        return
+
+    bounty_system = get_bounty_system()
+    if result.criminal_id is not None:
+        # Spawned from a wanted poster
+        if bounty_system.capture_criminal(result.criminal_id, character_id) is None:
+            logger.warning(
+                f"Criminal {result.criminal_id} was already captured; "
+                f"no bounty recorded for character {character_id}"
+            )
+    else:
+        # Random wanted outlaw with no poster on the board
+        bounty_system.record_kill(
+            result.enemy_name or "Outlaw", result.bounty_earned, character_id
+        )
+
+
+def _apply_defeat(character: Character, character_id: int) -> str:
+    """Apply defeat: end combat, clear effects, wake at the doctor's office.
+
+    Mutates the character; the caller is responsible for committing.
+    Returns the defeat narration.
+    """
+    combat_system = get_combat_system()
+    status_system = get_status_system()
+
+    message = combat_system.resolve_defeat(character_id)
+    status_system.clear_effects(character_id)
+    character.health = combat_system.DEFEAT_RESPAWN_HEALTH
+    character.current_room_id = status_system.DOCTOR_ROOM_ID
+    return message
 
 
 @registry.command("attack")
@@ -188,14 +225,14 @@ async def cmd_attack(conn: ClientConnection, cmd: ParsedCommand) -> None:
                     )
                     session.add(new_item)
 
-        # Handle bounty tracking
-        if result.bounty_earned:
-            # Find and mark criminal as captured
-            combat = combat_system.get_combat_state(conn.character_id)
-            if not combat:  # Combat ended
-                # The bounty was from a wanted criminal - track it
-                # Note: bounty collection happens at sheriff's office
-                pass
+        # Record captured outlaws so the bounty can be collected at the sheriff
+        if result.enemy_defeated:
+            _record_capture(conn.character_id, result)
+
+        # Defeat: end combat and wake the player up at the doctor's office
+        if character.health <= 0 and not result.enemy_defeated:
+            result.player_defeated = True
+            result.message += f"\n{_apply_defeat(character, conn.character_id)}"
 
         await session.commit()
 
@@ -207,7 +244,6 @@ async def cmd_attack(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send("")
         await conn.send(formatter.color("You have been defeated!", Colors.RED))
         await conn.send("You wake up at the doctor's office...")
-        # TODO: Implement defeat handling (respawn, money loss, etc.)
 
     elif result.enemy_defeated:
         await conn.send("")
@@ -259,12 +295,17 @@ async def cmd_flee(conn: ClientConnection, cmd: ParsedCommand) -> None:
         # Apply damage if failed
         if result.damage_taken > 0:
             character.health = max(0, character.health - result.damage_taken)
+            if character.health <= 0:
+                result.player_defeated = True
 
         # Apply poison if applicable
         if result.poison_applied:
             poison_msg = status_system.apply_poison(conn.character_id, severity=2)
             if poison_msg:
                 result.message += f"\n{formatter.color(poison_msg, Colors.GREEN)}"
+
+        if result.player_defeated:
+            result.message += f"\n{_apply_defeat(character, conn.character_id)}"
 
         await session.commit()
 
@@ -276,6 +317,7 @@ async def cmd_flee(conn: ClientConnection, cmd: ParsedCommand) -> None:
     elif result.player_defeated:
         await conn.send("")
         await conn.send(formatter.color("You have been defeated!", Colors.RED))
+        await conn.send("You wake up at the doctor's office...")
     elif combat_system.is_in_combat(conn.character_id):
         await conn.send("")
         await conn.send("Commands: ATTACK, FLEE")

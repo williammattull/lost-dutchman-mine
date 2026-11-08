@@ -61,7 +61,7 @@ class BountySystem:
     """Manages bounties and wanted criminals."""
 
     # Sheriff room ID
-    SHERIFF_ROOM_ID = 6
+    SHERIFF_ROOM_ID = 7
 
     # Bounty ranges by danger level
     BOUNTY_RANGES = {
@@ -167,6 +167,43 @@ class BountySystem:
         self.captured_bounties[character_id].append(criminal_id)
 
         logger.info(f"Criminal {criminal.name} captured by character {character_id}")
+
+        return criminal
+
+    def record_kill(
+        self,
+        name: str,
+        bounty: Decimal,
+        character_id: int,
+    ) -> WantedCriminal:
+        """Record an outlaw with no poster (e.g. a random wanted bandit) as captured.
+
+        The criminal is created already captured by the character so the
+        bounty can be collected at the Sheriff's Office.
+        """
+        if bounty <= 25:
+            danger_level = 1
+        elif bounty <= 50:
+            danger_level = 2
+        else:
+            danger_level = 3
+
+        criminal = WantedCriminal(
+            id=self.next_id,
+            name=name,
+            alias=None,
+            crime=self.rng.choice(CRIMES),
+            bounty=bounty,
+            description=self.rng.choice(DESCRIPTIONS),
+            danger_level=danger_level,
+            is_captured=True,
+            captured_by=character_id,
+        )
+        self.criminals[self.next_id] = criminal
+        self.captured_bounties.setdefault(character_id, []).append(criminal.id)
+        self.next_id += 1
+
+        logger.info(f"Outlaw {name} (${bounty}) killed by character {character_id}")
 
         return criminal
 

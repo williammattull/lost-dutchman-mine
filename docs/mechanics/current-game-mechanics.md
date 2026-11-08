@@ -39,8 +39,8 @@ Sources: `src/`, `scripts/init_db.sql` (seed data), `PROJECT_PLAN.md`. Numbers w
 | Weather, day/night | Implemented (limited mechanical effect) |
 | Inventory, shops, bank | Implemented |
 | Panning, mining, fishing, assay | Implemented |
-| Combat, random encounters | Implemented, but several IDs are wrong and defeat is unhandled |
-| Bounties | Posters and payout implemented; **capture is not wired** |
+| Combat, random encounters | Implemented, including defeat (wake at the doctor, no penalty) |
+| Bounties | Posters, capture on kill and payout implemented (in memory only) |
 | Burros | Not implemented |
 | Poker (Dapper Dan) | Not implemented |
 | Map pieces, Lost Dutchman victory, claiming | Not implemented |
@@ -210,7 +210,7 @@ Weather has no effect on travel, encounters or visibility.
 **[STUB]** `Dehydrated` and `Starving` are defined but have no behaviour.
 **[STUB]** `Exhausted` is never applied automatically.
 **[STUB]** Movement and combat penalties are never read by movement or combat.
-**[BUG]** The Antivenom item is consumed but doesn't cure poison. See section 16.
+Antivenom (`use antivenom` or `cure poison`) removes the poisoned effect. `use antivenom` while not poisoned keeps the item.
 
 ---
 
@@ -332,7 +332,7 @@ Only **tools and weapons** are equippable, one of each category at a time.
 
 **Containers**: Canteen $3, Large Canteen $6, Saddlebag $12. None have capacity or fill levels.
 
-**Weapons / ammo**: Colt Revolver $25 (dmg 25), Hunting Knife $8 (dmg 10), Rifle $45 (dmg 35, **not sold anywhere**), Revolver Ammo $2, Rifle Ammo $3. The weapon damage values in the DB are **not used** by combat. See sections 13 and 16.
+**Weapons / ammo**: Colt Revolver $25 (dmg 25), Hunting Knife $8 (dmg 10), Rifle $45 (dmg 35, **not sold anywhere**), Revolver Ammo $2, Rifle Ammo $3. The weapon damage values in the DB are **not used** by combat, which has its own fixed damage numbers (section 13).
 
 **Food** (hunger restored)
 Beef Jerky $1 (+15), Hardtack $0.50 (+10), Canned Beans $1.50 (+25), Canned Peaches $2 (+20), Fresh Bread $0.75 (+20), Cooked Fish $1 (+30), Snake Meat $0.50 (+20), Raw Fish $0.50 (+10).
@@ -345,7 +345,7 @@ Water (+25, free, never stocked), Sarsaparilla $0.50 (+20), Coffee $0.25 (+15), 
 
 **Ore**: see the assay table in section 12.
 
-**Misc**: Tobacco, Playing Cards, Lucky Horseshoe, Newspaper, Mining Claim Deed ($25), Wanted Poster. None have effects. Four map pieces (NE/NW/SE/SW) exist as items with no source.
+**Misc**: Tobacco, Playing Cards, Lucky Horseshoe, Newspaper, Mining Claim Deed ($25), Wanted Poster, Stolen Goods ($8, dropped by Bandits, sold to Henderson). None have effects. Four map pieces (NE/NW/SE/SW) exist as items with no source.
 
 ### Drinking from the canteen
 `drink` with no argument works from any canteen, **anywhere**, for +25 thirst. It is never consumed and has no water level.
@@ -360,7 +360,7 @@ Water (+25, free, never stocked), Sarsaparilla $0.50 (+20), Coffee $0.25 (+15), 
 | Mr. Henderson | Mercantile | Pan, pickaxe, shovel, pole, lantern, compass, rope, canteens, revolver, knife, ammo, food (jerky, hardtack, beans, peaches, bread), bandages | **ore, misc** |
 | Old Murphy | Livery | Saddlebag only | nothing |
 | Bartender Jake | Saloon | Whiskey, Sarsaparilla, Coffee | nothing |
-| Doc Morrison | (see 16) | Bandages, Antivenom, Healing Tonic, Fatigue Tonic | nothing |
+| Doc Morrison | Doctor's Office (room 9) | Bandages, Antivenom, Healing Tonic, Fatigue Tonic | nothing |
 | The Assayer | Assay Office | Mining Claim Deed | ore |
 
 - Shop stock is **infinite**.
@@ -439,7 +439,7 @@ Fixed prices per unit, with no purity, fees or fluctuation:
 - **[STUB]** Claim registration is not implemented.
 
 ### Money loop today
-Pan (about $4.40 per action, +3 fatigue) is better per fatigue than mining a normal mine (about $2.60 per action, +5 fatigue). The only reason to mine is the Lost Dutchman. Nothing makes money except ore. Bounties are not collectable.
+Pan (about $4.40 per action, +3 fatigue) is better per fatigue than mining a normal mine (about $2.60 per action, +5 fatigue). The only reason to mine is the Lost Dutchman. Nothing makes money except ore. Bounties pay $10-100 per outlaw, but only after a fight with a Bandit-class enemy.
 
 ---
 
@@ -488,10 +488,12 @@ Turn based. Each `attack` is one round: the player attacks, and if the enemy sur
 
 **Flee**: chance to escape is Rattlesnake 70%, Bandit 50%, Claim Jumper 55%, Prospector 60%. A failed flee gives the enemy a free attack. You can retry without limit.
 
-**Victory**: each loot entry is rolled separately. No XP.
+**Victory**: each loot entry is rolled separately. No XP. Killing a wanted enemy records its bounty (see section 14).
 
 ### Defeat
-**[STUB]** `player_defeated` is never set, so health can sit at 0 while the fight continues. The respawn text in the command layer is unreachable. Real death only happens on the next survival tick (reset to town, no penalty).
+When health reaches 0 in a fight (from an attack round or a failed flee), combat ends and the player wakes at **Doc Morrison's Office (room 9) with 25 health**. All status effects are cleared. There is **no gold or item penalty**.
+
+Deaths from starvation, dehydration or poison on the survival tick are a separate path: the player is reset to the Town Square with health 100, hunger 50, thirst 50 and fatigue 0. A cave-in death during mining has no handling.
 
 ---
 
@@ -505,7 +507,7 @@ Turn based. Each `attack` is one round: the player attacks, and if the enemy sur
 - Criminals can also **spawn as random encounters** while travelling: desert 3%, mountain 5%, road 8%, cave 4%, other 2%, x1.5 at night. They fight like a Bandit with stronger stats: HP 45 / 60 / 75 and max damage 20 / 25 / 30 by danger level.
 - `bounty` shows captured criminals and, at the Sheriff's Office, `bounty collect` pays them out. After each payout there is a 50% chance a new criminal is generated if fewer than 5 are active. There is **no timed respawn**, so the board can empty for good.
 
-**[BUG]** Capture isn't wired up. Killing a wanted enemy runs a `pass` stub, so `capture_criminal` is never called. **No bounty can currently be collected.** Random "wanted" bandits have a bounty amount but no criminal record.
+**Capture**: killing an enemy spawned from a wanted poster marks that criminal captured by you. Killing one of the random "wanted" Bandits or Claim Jumpers (20% of those encounters) records a new, already-captured outlaw with the displayed bounty. If another player already captured the same criminal, nothing is recorded. Collect at the Sheriff's Office (room 7) with `bounty collect`.
 
 ---
 
@@ -526,32 +528,21 @@ Turn based. Each `attack` is one round: the player attacks, and if the enemy sur
 | **Leaderboards, world events** | None |
 | **Newspaper hints, bank interest, price variation** | None |
 | **Night travel danger** (beyond encounter x1.5) | Deferred in the plan |
-| **Player defeat penalty** | None |
+| **Player defeat penalty** (gold or item loss) | None. Defeat only relocates the player |
 
 ---
 
 ## 16. Known Bugs and Inconsistencies
 
-These affect balance work, so fix them first.
+### Fixed in the `fix/id-mismatches-and-core-bugs` branch
+- Hard-coded item and room IDs now match `scripts/init_db.sql` (revolver 20, ammo 25, Assay Office room 5, Sheriff room 7, Doctor room 9, Antivenom 81, Snake Meat 36). `tests/test_seed_data_ids.py` fails if they drift again.
+- Bandits now drop **Stolen Goods** (new item 76, $8) instead of a map piece.
+- Bounty capture and combat defeat are wired up (sections 13 and 14).
+- Antivenom cures poison.
 
-### Hard-coded IDs that do not match the seed data (`scripts/init_db.sql`)
-| Code constant | Code value | Seed data says |
-|---|---|---|
-| Revolver (`combat.py:181`) | item **3** | Item 3 is the **Shovel**. The Colt Revolver is **20** |
-| Revolver ammo (combat) | item **39** | No item 39. Ammo is **25** |
-| Assay Office (`assay.py:61`) | room **4** | Room 4 is the **Livery**. The Assay Office is **5** |
-| Sheriff (`bounty.py:64`) | room **6** | Room 6 is the **Bank**. The Sheriff is **7** |
-| Doctor (`status_effects.py:92`) | room **7** | Room 7 is the **Sheriff**. The Doctor is **9** |
-| Antivenom (`status_effects.py:89`) | item **40** | 40 is **Whiskey**. Antivenom is **81** |
-| Combat loot IDs | 38, 60, 50, 51, 2 | Snake Meat is 36. ID 60 is a map piece, not Stolen Goods |
-
-**Likely consequences** (worth confirming in a live session):
-- The revolver can't be used in combat as the shop sells it. The equipped Shovel is treated as the revolver.
-- `assay`, `wanted`, `bounty collect` and doctor treatment may only work in the wrong room.
-- Killing a Bandit can drop a **map piece** item.
+Re-run `scripts/init_db.sql` on an existing database to add item 76.
 
 ### Other issues
-- `use antivenom` consumes the item and prints a message, but the poison status is untouched.
 - `map` draws the wrong town layout.
 - `eq` and `sc` aliases have no handler.
 - `can_perform_action` and the generic activity-fatigue helpers in `survival.py` have no callers. Fatigue gating is done inside each activity module instead.
@@ -570,9 +561,9 @@ These affect balance work, so fix them first.
 A starting list for the gameplay discussion. Each is grounded in the gaps above.
 
 **Fix first (correctness)**
-1. Reconcile all hard-coded item and room IDs with the seed data, or look them up by name.
-2. Wire up bounty capture on kill, and handle player defeat in combat.
-3. Make antivenom cure poison.
+1. ~~Reconcile hard-coded IDs with the seed data.~~ Done.
+2. ~~Wire up bounty capture and player defeat.~~ Done.
+3. ~~Make antivenom cure poison.~~ Done.
 
 **Survival loop**
 4. Add `sleep` / `rest` so fatigue has a sink and health a regen path.

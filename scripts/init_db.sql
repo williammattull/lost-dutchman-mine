@@ -487,7 +487,8 @@ INSERT INTO item_definitions (id, name, description, category, weight, base_pric
 (72, 'Lucky Horseshoe', 'An old horseshoe. Some say it brings luck.', 'misc', 1.0, 0.25, false),
 (73, 'Mining Claim Deed', 'An official deed for a mining claim.', 'misc', 0.0, 25.00, false),
 (74, 'Wanted Poster', 'A wanted poster for a local outlaw.', 'misc', 0.0, NULL, false),
-(75, 'Newspaper', 'Today''s edition of the Goldfield Gazette.', 'misc', 0.1, 0.05, false)
+(75, 'Newspaper', 'Today''s edition of the Goldfield Gazette.', 'misc', 0.1, 0.05, false),
+(76, 'Stolen Goods', 'Loot taken from a bandit. Henderson will buy it, no questions asked.', 'misc', 1.0, 8.00, true)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,

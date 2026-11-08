@@ -41,7 +41,7 @@ class StatusEffectSystem:
             "description": "Venom courses through your veins",
             "damage_per_tick": {1: 2, 2: 4, 3: 6},
             "duration": {1: 10, 2: 15, 3: 20},
-            "cure_item": 40,  # Antivenom
+            "cure_item": 81,  # Antivenom
             "cure_npc": "doctor",
             "messages": {
                 1: "You feel slightly nauseous from the poison.",
@@ -86,10 +86,10 @@ class StatusEffectSystem:
     }
 
     # Antivenom item ID
-    ANTIVENOM_ID = 40
+    ANTIVENOM_ID = 81
 
     # Doctor room ID
-    DOCTOR_ROOM_ID = 7
+    DOCTOR_ROOM_ID = 9
 
     # Treatment costs
     TREATMENT_COSTS: Dict[StatusEffectType, Dict[int, int]] = {
@@ -161,6 +161,10 @@ class StatusEffectSystem:
                 return True
 
         return False
+
+    def clear_effects(self, character_id: int) -> None:
+        """Remove all status effects from a character."""
+        self.active_effects.pop(character_id, None)
 
     def get_effects(self, character_id: int) -> List[StatusEffect]:
         """Get all active effects for a character."""

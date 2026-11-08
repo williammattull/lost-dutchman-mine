@@ -60,7 +60,7 @@ class TestAssaySystem:
     def test_assay_office_room_id(self):
         """Test assay office room ID is set."""
         system = AssaySystem()
-        assert system.ASSAY_OFFICE_ROOM_ID == 4
+        assert system.ASSAY_OFFICE_ROOM_ID == 5
 
 
 class TestOreAppraisal:

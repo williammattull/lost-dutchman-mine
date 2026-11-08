@@ -13,6 +13,7 @@ from src.server.output_formatter import formatter, Colors
 from src.game.inventory import get_inventory_manager, ItemCategory
 from src.game.survival import get_survival_system
 from src.game.room import get_room_manager
+from src.game.status_effects import get_status_system, StatusEffectType
 
 logger = logging.getLogger(__name__)
 
@@ -500,9 +501,14 @@ async def cmd_use(conn: ClientConnection, cmd: ParsedCommand) -> None:
             return
 
         elif "antivenom" in item_lower:
+            status_system = get_status_system()
+            if not status_system.has_effect(character.id, StatusEffectType.POISONED):
+                await conn.send("You aren't poisoned, so you save the antivenom.")
+                return
+
             success, msg, _ = await inv_manager.remove_item(session, target_item.id, 1)
             if success:
-                # Would remove poison status effect here
+                status_system.cure_poison(character.id)
                 await session.commit()
                 await conn.send("You drink the antivenom. The burning sensation fades.")
             return

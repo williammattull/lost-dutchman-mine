@@ -44,6 +44,7 @@ class Enemy:
     bounty: Optional[Decimal] = None
     is_wanted: bool = False
     poison_chance: int = 0  # 0-100, only for snakes
+    criminal_id: Optional[int] = None  # Set when spawned from a wanted poster
 
     def is_alive(self) -> bool:
         """Check if enemy is still alive."""
@@ -74,6 +75,8 @@ class CombatResult:
     bounty_earned: Optional[Decimal] = None
     poison_applied: bool = False
     status_effect: Optional[str] = None
+    enemy_name: Optional[str] = None
+    criminal_id: Optional[int] = None
 
 
 class CombatSystem:
@@ -90,7 +93,7 @@ class CombatSystem:
             "dodge": 40,
             "poison_chance": 60,
             "loot": [
-                {"item_id": 38, "name": "Snake Meat", "chance": 80, "quantity": 1},
+                {"item_id": 36, "name": "Snake Meat", "chance": 80, "quantity": 1},
             ],
         },
         EnemyType.BANDIT: {
@@ -101,7 +104,7 @@ class CombatSystem:
             "accuracy": 60,
             "dodge": 25,
             "loot": [
-                {"item_id": 60, "name": "Stolen Goods", "chance": 50, "quantity": 1},
+                {"item_id": 76, "name": "Stolen Goods", "chance": 50, "quantity": 1},
             ],
             "bounty_range": (15, 35),
         },
@@ -174,12 +177,15 @@ class CombatSystem:
 
     # Weapon IDs and their damage bonuses
     WEAPON_DAMAGE: Dict[int, int] = {
-        3: 15,  # Revolver
+        20: 15,  # Colt Revolver
         2: 5,   # Pickaxe (improvised)
     }
 
-    REVOLVER_ID = 3
-    AMMUNITION_ID = 39
+    REVOLVER_ID = 20
+
+    # Health a defeated player wakes up with at the doctor's office
+    DEFEAT_RESPAWN_HEALTH = 25
+    AMMUNITION_ID = 25
 
     def __init__(self, seed: Optional[int] = None):
         """Initialize combat system."""
@@ -443,6 +449,8 @@ class CombatSystem:
             enemy_defeated=True,
             loot=loot,
             bounty_earned=bounty,
+            enemy_name=enemy.name,
+            criminal_id=enemy.criminal_id,
         )
 
     def player_flee(self, character_id: int) -> CombatResult:
@@ -482,6 +490,18 @@ class CombatSystem:
             player_defeated=counter_result.player_defeated,
             poison_applied=counter_result.poison_applied,
             status_effect=counter_result.status_effect,
+        )
+
+    def resolve_defeat(self, character_id: int) -> str:
+        """End combat after the player is defeated. Returns the defeat message."""
+        enemy_name = "your attacker"
+        combat = self.active_combats.get(character_id)
+        if combat:
+            enemy_name = f"the {combat['enemy'].name}"
+        self.end_combat(character_id)
+        return (
+            f"You collapse as {enemy_name} strikes you down. "
+            "Everything goes black..."
         )
 
     def end_combat(self, character_id: int) -> None:
