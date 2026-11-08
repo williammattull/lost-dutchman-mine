@@ -162,6 +162,10 @@ class StatusEffectSystem:
 
         return False
 
+    def clear_effects(self, character_id: int) -> None:
+        """Remove all status effects from a character."""
+        self.active_effects.pop(character_id, None)
+
     def get_effects(self, character_id: int) -> List[StatusEffect]:
         """Get all active effects for a character."""
         return self.active_effects.get(character_id, [])
