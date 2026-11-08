@@ -90,7 +90,7 @@ class CombatSystem:
             "dodge": 40,
             "poison_chance": 60,
             "loot": [
-                {"item_id": 38, "name": "Snake Meat", "chance": 80, "quantity": 1},
+                {"item_id": 36, "name": "Snake Meat", "chance": 80, "quantity": 1},
             ],
         },
         EnemyType.BANDIT: {
@@ -101,7 +101,7 @@ class CombatSystem:
             "accuracy": 60,
             "dodge": 25,
             "loot": [
-                {"item_id": 60, "name": "Stolen Goods", "chance": 50, "quantity": 1},
+                {"item_id": 76, "name": "Stolen Goods", "chance": 50, "quantity": 1},
             ],
             "bounty_range": (15, 35),
         },
@@ -174,12 +174,12 @@ class CombatSystem:
 
     # Weapon IDs and their damage bonuses
     WEAPON_DAMAGE: Dict[int, int] = {
-        3: 15,  # Revolver
+        20: 15,  # Colt Revolver
         2: 5,   # Pickaxe (improvised)
     }
 
-    REVOLVER_ID = 3
-    AMMUNITION_ID = 39
+    REVOLVER_ID = 20
+    AMMUNITION_ID = 25
 
     def __init__(self, seed: Optional[int] = None):
         """Initialize combat system."""

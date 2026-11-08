@@ -61,7 +61,7 @@ class BountySystem:
     """Manages bounties and wanted criminals."""
 
     # Sheriff room ID
-    SHERIFF_ROOM_ID = 6
+    SHERIFF_ROOM_ID = 7
 
     # Bounty ranges by danger level
     BOUNTY_RANGES = {

@@ -352,7 +352,7 @@ class TestCombatResult:
             message="Victory!",
             damage_dealt=20,
             enemy_defeated=True,
-            loot=[{"item_id": 38, "name": "Snake Meat", "quantity": 1}],
+            loot=[{"item_id": 36, "name": "Snake Meat", "quantity": 1}],
         )
 
         assert result.enemy_defeated

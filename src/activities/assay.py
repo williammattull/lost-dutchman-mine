@@ -58,7 +58,7 @@ class AssaySystem:
     }
 
     # Room ID for Assay Office
-    ASSAY_OFFICE_ROOM_ID = 4
+    ASSAY_OFFICE_ROOM_ID = 5
 
     async def get_ore_inventory(
         self,
