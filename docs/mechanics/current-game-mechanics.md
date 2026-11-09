@@ -132,7 +132,7 @@ The weather multiplier also applies in town.
 - Thirst <= 10: **-3 health/tick**
 - Both: -5/tick
 
-There is **no natural health regeneration**. Health comes back only from items (Bandages +15, Healing Tonic +35) or the doctor.
+There is **no passive health regeneration**. Health comes back from resting (see [Resting](#resting)), items (Bandages +15, Healing Tonic +35) or the doctor.
 
 ### Movement costs (`apply_movement_effects`)
 Applied on every move, using the **destination** terrain.
@@ -160,8 +160,29 @@ Warnings fire when a stat crosses 50, 25 or 10 (for fatigue, the inverted value 
 |---|---|
 | Hunger | `eat` food (see item table) |
 | Thirst | `drink` (the canteen gives +25, **infinite and free**), or drink items |
-| Fatigue | Fatigue Tonic (-40). **There is no sleep or rest command.** |
-| Health | Bandages, Healing Tonic, doctor |
+| Fatigue | `rest` at the saloon, `camp` outdoors, or a Fatigue Tonic (-40) |
+| Health | `rest`, `camp`, Bandages, Healing Tonic, doctor |
+
+### Resting
+
+(`src/game/rest.py`, `src/commands/rest.py`.) Two ways to recover. Neither makes the player wait an hour: the game clock is not advanced.
+
+| | `rest` (town) | `camp` (wilderness) |
+|---|---|---|
+| Where | **The Dusty Nugget Saloon** (room 2) | Any wilderness cell |
+| Wait | Instant | About **30 real seconds**. Typing anything breaks camp early |
+| Cost | **$5** | Free |
+| Fatigue | Set to 0 | -25 |
+| Health | Set to 100 | +10 |
+| Drain | -15 hunger, -20 thirst | None |
+| Risk | None | **One random encounter roll** when camp ends (x1.5 at night) |
+
+- `sleep` is an alias for `rest`.
+- Breaking camp early recovers **proportionally** less (time rested / 30 s), so interrupting is never better than finishing. The encounter roll happens either way.
+- `rest` is refused while **poisoned**, when already fully rested, when you can't afford $5, or when hunger is 25 or below or thirst is 30 or below (the drain must never leave you in the damaging range under 10). Eat or drink first.
+- Both commands are refused during combat. `camp` is refused in town and when already fully rested.
+- Survival ticks keep running while camping, and poison keeps ticking.
+- Status effects are not cured by resting.
 
 ### Death
 
@@ -177,7 +198,7 @@ Warnings fire when a stat crosses 50, 25 or 10 (for fatigue, the inverted value 
 | Fatigue | Capped at 50 (never raised) |
 | Status effects, active combat | Cleared |
 
-Because health regenerates only through items or the doctor, a respawned player starts weak. Banking gold before a risky trip is now worth doing.
+A respawned player starts weak and can recover by resting (see [Resting](#resting)), buying bandages or seeing the doctor. Banking gold before a risky trip is now worth doing.
 
 ---
 
@@ -311,6 +332,7 @@ Water: only the single river and the oases. There are no wells.
 | Activities | `pan`, `mine`, `fish`, `appraise`, `assay` |
 | Combat | `attack` (`kill`, `k`, `fight`), `flee` (`run`) |
 | Bounty and health | `wanted`, `bounty`, `effects`, `cure` |
+| Resting | `rest` (`sleep`), `camp` |
 | Social | `say` (`'`, `"`), `shout`: both reach **all players**, not just the room |
 | System | `quit` (`q`) |
 
@@ -534,7 +556,6 @@ When health reaches 0 in a fight (from an attack round or a failed flee), combat
 | **Map pieces** | Items exist (IDs 60-63) with no way to find, combine or read them |
 | **Lost Dutchman victory / claiming** | The mine location exists. There is no claim command, deed use or win condition |
 | **Cave and mine interiors** | Entrance cells only |
-| **Sleep / rest** | No command (the Exhausted effect points to "sleep") |
 | **Canteen fill levels, wells, refilling** | Infinite canteen |
 | **Cooking** | None |
 | **Tool and weapon durability** | None |
@@ -552,6 +573,7 @@ When health reaches 0 in a fight (from an attack round or a failed flee), combat
 - Bandits now drop **Stolen Goods** (new item 76, $8) instead of a map piece.
 - Bounty capture and combat defeat are wired up (sections 13 and 14).
 - Every death now goes through one rule (see [Death](#death)).
+- Fatigue and health now have a recovery path (see [Resting](#resting)).
 - Antivenom cures poison.
 
 Re-run `scripts/init_db.sql` on an existing database to add item 76.
@@ -579,7 +601,7 @@ A starting list for the gameplay discussion. Each is grounded in the gaps above.
 3. ~~Make antivenom cure poison.~~ Done.
 
 **Survival loop**
-4. Add `sleep` / `rest` so fatigue has a sink and health a regen path.
+4. ~~Add `sleep` / `rest`.~~ Done (see [Resting](#resting)).
 5. Give the canteen a capacity, and add refills at the river, oases and a town well.
 6. Apply Exhausted, Dehydrated and Starving automatically and use their penalties.
 7. ~~Add a death penalty.~~ Done (see [Death](#death)).

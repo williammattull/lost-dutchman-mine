@@ -24,6 +24,7 @@ import src.commands.economy  # noqa: F401
 import src.commands.wilderness  # noqa: F401
 import src.commands.activities  # noqa: F401
 import src.commands.combat  # noqa: F401
+import src.commands.rest  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
@@ -66,9 +67,12 @@ async def handle_client(
 
         # Main game loop
         while conn.state == ConnectionState.PLAYING:
-            await conn.send_prompt("\n> ")
-
-            line = await conn.readline()
+            if conn.queued_line is not None:
+                # Typed while a command (like camping) was waiting
+                line, conn.queued_line = conn.queued_line, None
+            else:
+                await conn.send_prompt("\n> ")
+                line = await conn.readline()
             if line is None:
                 break
 

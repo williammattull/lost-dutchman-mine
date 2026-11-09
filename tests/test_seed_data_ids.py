@@ -8,6 +8,7 @@ import pytest
 from src.activities.assay import AssaySystem
 from src.game.bounty import BountySystem
 from src.game.combat import CombatSystem
+from src.game.rest import REST_ROOM_ID
 from src.game.status_effects import StatusEffectSystem
 
 SEED_SQL = (Path(__file__).parent.parent / "scripts" / "init_db.sql").read_text()
@@ -53,6 +54,7 @@ def test_item_constants_match_seed(item_id, expected):
         (AssaySystem.ASSAY_OFFICE_ROOM_ID, "Territorial Assay Office"),
         (BountySystem.SHERIFF_ROOM_ID, "Sheriff's Office"),
         (StatusEffectSystem.DOCTOR_ROOM_ID, "Doc Morrison's Office"),
+        (REST_ROOM_ID, "The Dusty Nugget Saloon"),
     ],
 )
 def test_room_constants_match_seed(room_id, expected):
