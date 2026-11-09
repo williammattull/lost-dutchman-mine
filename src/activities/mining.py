@@ -58,26 +58,39 @@ class MiningSystem:
     # Base success rates by terrain
     SUCCESS_RATES = {
         "mine": 0.70,      # Abandoned mines have good veins
-        "cave": 0.50,      # Caves are less reliable
+        "cave": 0.65,      # Caves are less reliable, but richer
     }
 
     # Ore distribution for regular mines/caves
     NORMAL_ORE_CHANCES = {
-        OreType.COPPER: 0.35,
-        OreType.QUARTZ: 0.30,
+        OreType.COPPER: 0.30,
+        OreType.QUARTZ: 0.27,
+        OreType.SILVER: 0.23,
+        OreType.GOLD_ORE: 0.15,
+        OreType.GOLD_NUGGET: 0.05,
+    }
+
+    # Caves are harder to work (no lantern, no timbers) but hold richer veins
+    CAVE_ORE_CHANCES = {
+        OreType.COPPER: 0.05,
+        OreType.QUARTZ: 0.05,
         OreType.SILVER: 0.20,
-        OreType.GOLD_ORE: 0.12,
-        OreType.GOLD_NUGGET: 0.03,
+        OreType.GOLD_ORE: 0.40,
+        OreType.GOLD_NUGGET: 0.30,
     }
 
     # Ore distribution for Lost Dutchman Mine (much better!)
     LOST_DUTCHMAN_ORE_CHANCES = {
-        OreType.COPPER: 0.05,
-        OreType.QUARTZ: 0.10,
-        OreType.SILVER: 0.15,
-        OreType.GOLD_ORE: 0.40,
-        OreType.GOLD_NUGGET: 0.30,
+        OreType.COPPER: 0.02,
+        OreType.QUARTZ: 0.03,
+        OreType.SILVER: 0.10,
+        OreType.GOLD_ORE: 0.45,
+        OreType.GOLD_NUGGET: 0.40,
     }
+
+    # Chance of pulling out two ore instead of one
+    DOUBLE_ORE_CHANCE = 0.15
+    LOST_DUTCHMAN_DOUBLE_ORE_CHANCE = 0.40
 
     # Fatigue costs
     FATIGUE_PER_MINE = 5
@@ -220,12 +233,20 @@ class MiningSystem:
             return result
 
         # Determine ore type
-        ore_chances = self.LOST_DUTCHMAN_ORE_CHANCES if is_lost_dutchman else self.NORMAL_ORE_CHANCES
+        if is_lost_dutchman:
+            ore_chances = self.LOST_DUTCHMAN_ORE_CHANCES
+            double_chance = self.LOST_DUTCHMAN_DOUBLE_ORE_CHANCE
+        elif terrain == "cave":
+            ore_chances = self.CAVE_ORE_CHANCES
+            double_chance = self.DOUBLE_ORE_CHANCE
+        else:
+            ore_chances = self.NORMAL_ORE_CHANCES
+            double_chance = self.DOUBLE_ORE_CHANCE
         ore_type = self._roll_ore_type(ore_chances)
         quantity = 1
 
-        # Rare chance for extra ore
-        if self.rng.random() < 0.15:
+        # Chance for extra ore
+        if self.rng.random() < double_chance:
             quantity = 2
 
         # Add ore to inventory

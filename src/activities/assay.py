@@ -39,12 +39,12 @@ class AssaySystem:
 
     # Ore item IDs and their base values
     ORE_VALUES = {
-        50: Decimal("10.00"),  # Gold Nugget
-        51: Decimal("5.00"),   # Gold Dust
-        52: Decimal("8.00"),   # Gold Ore
-        53: Decimal("4.00"),   # Silver Ore
-        54: Decimal("1.50"),   # Copper Ore
-        55: Decimal("2.00"),   # Quartz Crystal
+        50: Decimal("20.00"),  # Gold Nugget
+        51: Decimal("4.00"),   # Gold Dust
+        52: Decimal("19.00"),  # Gold Ore
+        53: Decimal("11.00"),  # Silver Ore
+        54: Decimal("5.00"),   # Copper Ore
+        55: Decimal("6.00"),   # Quartz Crystal
     }
 
     # Ore names for display

@@ -460,12 +460,12 @@ ON CONFLICT (id) DO UPDATE SET
 
 -- Ore and Valuables
 INSERT INTO item_definitions (id, name, description, category, weight, base_price, is_stackable) VALUES
-(50, 'Gold Nugget', 'A small nugget of pure gold. Worth its weight at the assay office.', 'ore', 0.2, 10.00, true),
-(51, 'Gold Dust', 'Fine particles of gold. Collected from panning.', 'ore', 0.1, 5.00, true),
-(52, 'Gold Ore', 'Raw rock containing gold deposits. Needs assaying.', 'ore', 2.0, 8.00, true),
-(53, 'Silver Ore', 'Raw rock containing silver deposits.', 'ore', 2.5, 4.00, true),
-(54, 'Copper Ore', 'Raw rock containing copper deposits.', 'ore', 3.0, 1.50, true),
-(55, 'Quartz Crystal', 'A beautiful quartz crystal. Sometimes contains gold.', 'ore', 1.0, 2.00, true)
+(50, 'Gold Nugget', 'A small nugget of pure gold. Worth its weight at the assay office.', 'ore', 0.2, 20.00, true),
+(51, 'Gold Dust', 'Fine particles of gold. Collected from panning.', 'ore', 0.1, 4.00, true),
+(52, 'Gold Ore', 'Raw rock containing gold deposits. Needs assaying.', 'ore', 2.0, 19.00, true),
+(53, 'Silver Ore', 'Raw rock containing silver deposits.', 'ore', 2.5, 11.00, true),
+(54, 'Copper Ore', 'Raw rock containing copper deposits.', 'ore', 3.0, 5.00, true),
+(55, 'Quartz Crystal', 'A beautiful quartz crystal. Sometimes contains gold.', 'ore', 1.0, 6.00, true)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
