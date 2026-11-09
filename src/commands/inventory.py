@@ -13,6 +13,8 @@ from src.server.output_formatter import formatter, Colors
 from src.game.inventory import get_inventory_manager, ItemCategory
 from src.game.survival import get_survival_system
 from src.game.room import get_room_manager
+from src.game import water as water_system
+from src.game.combat import get_combat_system
 from src.game.status_effects import get_status_system, StatusEffectType
 
 logger = logging.getLogger(__name__)
@@ -58,7 +60,12 @@ async def cmd_inventory(conn: ClientConnection, cmd: ParsedCommand) -> None:
                 for item in items:
                     equipped = " (equipped)" if item.is_equipped else ""
                     condition = f" [{item.condition_desc}]" if item.condition < 100 else ""
-                    await conn.send(f"    {item.display_name}{equipped}{condition}")
+                    water = (
+                        f" [{water_system.describe(item.definition_id, item.water, item.water_tainted)}]"
+                        if water_system.is_canteen(item.definition_id)
+                        else ""
+                    )
+                    await conn.send(f"    {item.display_name}{equipped}{condition}{water}")
                 await conn.send("")
 
         # Show weight
@@ -368,6 +375,78 @@ async def cmd_eat(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send(f"You eat the {target_item.name}. {restore_msg}")
 
 
+async def _load_canteens(session, character_id: int) -> list:
+    """Load the character's canteen rows, oldest first."""
+    result = await session.execute(
+        select(CharacterInventory)
+        .where(CharacterInventory.character_id == character_id)
+        .where(CharacterInventory.item_definition_id.in_(list(water_system.CANTEEN_CAPACITY)))
+        .order_by(CharacterInventory.id)
+    )
+    return list(result.scalars().all())
+
+
+@registry.command("fill")
+async def cmd_fill(conn: ClientConnection, cmd: ParsedCommand) -> None:
+    """Fill your canteen at a river, oasis, the town well or the saloon."""
+    if get_combat_system().is_in_combat(conn.character_id):
+        await conn.send("You can't do that in the middle of a fight! ATTACK or FLEE.")
+        return
+
+    db = get_database()
+    room_manager = get_room_manager()
+
+    async with db.session() as session:
+        char_result = await session.execute(
+            select(Character).where(Character.id == conn.character_id)
+        )
+        character = char_result.scalar_one_or_none()
+        if not character:
+            await conn.send(formatter.error("Character not found."))
+            return
+
+        room = await room_manager.get_room(session, character.current_room_id)
+        source = water_system.get_water_source(room)
+        if source is None:
+            await conn.send(
+                "There's no water here. Try a river, an oasis, "
+                "the town well or the saloon."
+            )
+            return
+
+        canteens = await _load_canteens(session, character.id)
+        if not canteens:
+            await conn.send("You don't have a canteen to fill.")
+            return
+
+        if water_system.drinks_missing(canteens) == 0:
+            await conn.send("Your canteen is already full.")
+            return
+
+        if source.cost > Decimal(str(character.money or 0)):
+            await conn.send(f"That costs ${source.cost}, and you can't afford it.")
+            return
+
+        result = water_system.fill_canteens(canteens, source)
+        character.money = Decimal(str(character.money or 0)) - source.cost
+        await session.commit()
+
+    cost = f" for ${source.cost}" if source.cost else ""
+    await conn.send(f"You fill your canteen from {source.name}{cost}. (+{result.drinks_added} drinks)")
+    if result.tainted:
+        await conn.send(
+            formatter.color(
+                "The water is murky. Drinking it might make you sick.", Colors.YELLOW
+            )
+        )
+
+
+@registry.command("refill")
+async def cmd_refill(conn: ClientConnection, cmd: ParsedCommand) -> None:
+    """Alias for fill."""
+    await cmd_fill(conn, cmd)
+
+
 @registry.command("drink")
 async def cmd_drink(conn: ClientConnection, cmd: ParsedCommand) -> None:
     """Drink from canteen or consume a drink item."""
@@ -391,21 +470,44 @@ async def cmd_drink(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         # If no argument, try to drink from canteen
         if not cmd.raw_args:
-            # Look for a canteen with water
-            canteen = None
-            for item in inventory.items:
-                if "canteen" in item.name.lower():
-                    canteen = item
-                    break
-
-            if not canteen:
+            canteens = await _load_canteens(session, character.id)
+            if not canteens:
                 await conn.send("You don't have a canteen. Try 'drink <item>' for other drinks.")
                 return
 
-            # For now, canteens auto-have water (full canteen tracking is future enhancement)
-            restored, restore_msg = survival.restore_stat(character, "thirst", 25)
+            if character.thirst >= 100:
+                await conn.send("You're not thirsty.")
+                return
+
+            canteen = water_system.pick_canteen(canteens)
+            if canteen is None:
+                await conn.send(
+                    "Your canteen is empty. FILL it at a river, an oasis, "
+                    "the town well or the saloon."
+                )
+                return
+
+            drink = water_system.drink_from(canteen)
+            restored, restore_msg = survival.restore_stat(
+                character, "thirst", water_system.DRINK_THIRST
+            )
+            if drink.sick:
+                get_status_system().apply_poison(character.id, severity=1)
             await session.commit()
+
+            left = water_system.total_water(canteens)
             await conn.send(f"You drink from your canteen. {restore_msg}")
+            if drink.sick:
+                await conn.send(
+                    formatter.color(
+                        "The water tasted foul. Your stomach turns; you feel sick.",
+                        Colors.GREEN,
+                    )
+                )
+            if left == 0:
+                await conn.send("Your canteen is now empty.")
+            else:
+                await conn.send(f"({left} drinks left)")
             return
 
         # Otherwise look for a drink item

@@ -167,6 +167,10 @@ class CharacterInventory(Base):
     condition = Column(Integer, default=100)
     is_equipped = Column(Boolean, default=False)
 
+    # Canteens only: drinks held (None = full) and whether the water is tainted
+    water = Column(Integer, nullable=True)
+    water_tainted = Column(Boolean, default=False, nullable=False)
+
     # Relationships
     character = relationship("Character", back_populates="inventory")
     item = relationship("ItemDefinition")
