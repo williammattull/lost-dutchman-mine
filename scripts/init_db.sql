@@ -433,7 +433,7 @@ INSERT INTO item_definitions (id, name, description, category, weight, base_pric
 (34, 'Fresh Bread', 'A loaf of fresh-baked bread from the bakery.', 'food', 0.5, 0.75, true, 20),
 (35, 'Cooked Fish', 'A freshly cooked fish. Delicious and nutritious.', 'food', 0.8, 1.00, true, 30),
 (36, 'Snake Meat', 'Cooked rattlesnake meat. Tastes like chicken.', 'food', 0.5, 0.50, true, 20),
-(37, 'Raw Fish', 'A fresh fish. Should be cooked before eating.', 'food', 0.8, 0.50, true, 10)
+(37, 'Raw Fish', 'A fresh fish. Henderson will buy it, or you can eat it as is.', 'food', 0.8, 1.50, true, 10)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
@@ -525,7 +525,7 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO npc_definitions (id, name, description, npc_type, dialogue, buys_categories, sells_items) VALUES
 (1, 'Mr. Henderson', 'A portly man with spectacles and a merchant''s keen eye.', 'shopkeeper',
     'Welcome to Henderson''s Mercantile! We have everything a prospector needs.',
-    '["ore", "misc"]',
+    '["ore", "misc", "food"]',
     '[1, 2, 3, 4, 5, 6, 7, 10, 11, 20, 21, 25, 26, 30, 31, 32, 33, 34, 80]'
 )
 ON CONFLICT (id) DO UPDATE SET
