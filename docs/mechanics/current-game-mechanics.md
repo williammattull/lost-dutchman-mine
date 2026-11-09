@@ -39,7 +39,7 @@ Sources: `src/`, `scripts/init_db.sql` (seed data), `PROJECT_PLAN.md`. Numbers w
 | Weather, day/night | Implemented (limited mechanical effect) |
 | Inventory, shops, bank | Implemented |
 | Panning, mining, fishing, assay | Implemented |
-| Combat, random encounters | Implemented, including defeat (wake at the doctor, no penalty) |
+| Combat, random encounters | Implemented, including defeat and the death penalty |
 | Bounties | Posters, capture on kill and payout implemented (in memory only) |
 | Burros | Not implemented |
 | Poker (Dapper Dan) | Not implemented |
@@ -73,7 +73,7 @@ Every **30 real seconds** the server:
 3. Processes status effects (poison and wound damage) and applies the damage.
 4. Sends warnings to the player.
 
-**Death**: at health 0 the player is reset to Town Square with health 100, hunger 50, thirst 50 and fatigue 0. There is **no penalty** (no gold or item loss).
+**Death**: at health 0 the shared death rule applies (see [Death](#death)).
 
 ---
 
@@ -162,6 +162,22 @@ Warnings fire when a stat crosses 50, 25 or 10 (for fatigue, the inverted value 
 | Thirst | `drink` (the canteen gives +25, **infinite and free**), or drink items |
 | Fatigue | Fatigue Tonic (-40). **There is no sleep or rest command.** |
 | Health | Bandages, Healing Tonic, doctor |
+
+### Death
+
+(`src/game/death.py`.) Combat defeat, starvation, dehydration, poison and mining cave-ins all use the same rule:
+
+| | |
+|---|---|
+| Gold | Lose **25% of gold on hand**, rounded down to the cent. The **bank is safe**. |
+| Items and gear | Kept. |
+| Respawn | **Doc Morrison's Office (room 9)** |
+| Health | Set to **25** |
+| Hunger / thirst | Raised to at least 50 (never lowered) |
+| Fatigue | Capped at 50 (never raised) |
+| Status effects, active combat | Cleared |
+
+Because health regenerates only through items or the doctor, a respawned player starts weak. Banking gold before a risky trip is now worth doing.
 
 ---
 
@@ -410,7 +426,7 @@ Water (+25, free, never stocked), Sarsaparilla $0.50 (+20), Coffee $0.25 (+15), 
 | Gold Nugget | 3% | 30% |
 
 About $3.70 per success normally and **$8.10 at the Lost Dutchman**.
-**[STUB]** Dying in a cave-in prints a message but does nothing else.
+A cave-in that takes you to 0 health is a death (see [Death](#death)).
 
 ### Fishing (`fish`)
 | | |
@@ -491,9 +507,7 @@ Turn based. Each `attack` is one round: the player attacks, and if the enemy sur
 **Victory**: each loot entry is rolled separately. No XP. Killing a wanted enemy records its bounty (see section 14).
 
 ### Defeat
-When health reaches 0 in a fight (from an attack round or a failed flee), combat ends and the player wakes at **Doc Morrison's Office (room 9) with 25 health**. All status effects are cleared. There is **no gold or item penalty**.
-
-Deaths from starvation, dehydration or poison on the survival tick are a separate path: the player is reset to the Town Square with health 100, hunger 50, thirst 50 and fatigue 0. A cave-in death during mining has no handling.
+When health reaches 0 in a fight (from an attack round or a failed flee), combat ends and the death rule applies (see [Death](#death)).
 
 ---
 
@@ -528,7 +542,6 @@ Deaths from starvation, dehydration or poison on the survival tick are a separat
 | **Leaderboards, world events** | None |
 | **Newspaper hints, bank interest, price variation** | None |
 | **Night travel danger** (beyond encounter x1.5) | Deferred in the plan |
-| **Player defeat penalty** (gold or item loss) | None. Defeat only relocates the player |
 
 ---
 
@@ -538,6 +551,7 @@ Deaths from starvation, dehydration or poison on the survival tick are a separat
 - Hard-coded item and room IDs now match `scripts/init_db.sql` (revolver 20, ammo 25, Assay Office room 5, Sheriff room 7, Doctor room 9, Antivenom 81, Snake Meat 36). `tests/test_seed_data_ids.py` fails if they drift again.
 - Bandits now drop **Stolen Goods** (new item 76, $8) instead of a map piece.
 - Bounty capture and combat defeat are wired up (sections 13 and 14).
+- Every death now goes through one rule (see [Death](#death)).
 - Antivenom cures poison.
 
 Re-run `scripts/init_db.sql` on an existing database to add item 76.
@@ -551,7 +565,6 @@ Re-run `scripts/init_db.sql` on an existing database to add item 76.
 - `say` and `shout` are broadcast to everyone, not the room.
 - Oasis panning is blocked (river only), so the oasis terrain-bonus code is dead.
 - `sell_specific_ore` (partial sales) exists but isn't wired to a command.
-- Mining at 0 health from a cave-in has no death handling.
 - Rifle exists but isn't sold anywhere.
 
 ---
@@ -569,7 +582,7 @@ A starting list for the gameplay discussion. Each is grounded in the gaps above.
 4. Add `sleep` / `rest` so fatigue has a sink and health a regen path.
 5. Give the canteen a capacity, and add refills at the river, oases and a town well.
 6. Apply Exhausted, Dehydrated and Starving automatically and use their penalties.
-7. Add a death penalty (gold loss or a time-out), because death is currently free.
+7. ~~Add a death penalty.~~ Done (see [Death](#death)).
 
 **Economy**
 8. Rebalance the ore income: panning beats mining, and mining a normal mine is barely worth the fatigue.

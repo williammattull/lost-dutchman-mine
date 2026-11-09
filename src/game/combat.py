@@ -182,9 +182,6 @@ class CombatSystem:
     }
 
     REVOLVER_ID = 20
-
-    # Health a defeated player wakes up with at the doctor's office
-    DEFEAT_RESPAWN_HEALTH = 25
     AMMUNITION_ID = 25
 
     def __init__(self, seed: Optional[int] = None):

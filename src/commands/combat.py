@@ -12,6 +12,7 @@ from src.server.output_formatter import formatter, Colors
 from src.game.combat import get_combat_system, EnemyType
 from src.game.status_effects import get_status_system, StatusEffectType
 from src.game.bounty import get_bounty_system
+from src.game.death import apply_death
 
 logger = logging.getLogger(__name__)
 
@@ -131,19 +132,14 @@ def _record_capture(character_id: int, result) -> None:
 
 
 def _apply_defeat(character: Character, character_id: int) -> str:
-    """Apply defeat: end combat, clear effects, wake at the doctor's office.
+    """Apply defeat: narrate it, then apply the shared death penalty.
 
     Mutates the character; the caller is responsible for committing.
-    Returns the defeat narration.
+    Returns the defeat narration and what it cost.
     """
-    combat_system = get_combat_system()
-    status_system = get_status_system()
-
-    message = combat_system.resolve_defeat(character_id)
-    status_system.clear_effects(character_id)
-    character.health = combat_system.DEFEAT_RESPAWN_HEALTH
-    character.current_room_id = status_system.DOCTOR_ROOM_ID
-    return message
+    message = get_combat_system().resolve_defeat(character_id)
+    death = apply_death(character)
+    return f"{message}\n{death.summary()}"
 
 
 @registry.command("attack")
@@ -243,7 +239,6 @@ async def cmd_attack(conn: ClientConnection, cmd: ParsedCommand) -> None:
     if result.player_defeated:
         await conn.send("")
         await conn.send(formatter.color("You have been defeated!", Colors.RED))
-        await conn.send("You wake up at the doctor's office...")
 
     elif result.enemy_defeated:
         await conn.send("")
@@ -317,7 +312,6 @@ async def cmd_flee(conn: ClientConnection, cmd: ParsedCommand) -> None:
     elif result.player_defeated:
         await conn.send("")
         await conn.send(formatter.color("You have been defeated!", Colors.RED))
-        await conn.send("You wake up at the doctor's office...")
     elif combat_system.is_in_combat(conn.character_id):
         await conn.send("")
         await conn.send("Commands: ATTACK, FLEE")
