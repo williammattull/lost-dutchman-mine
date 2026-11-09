@@ -77,6 +77,9 @@ async def cmd_pan(conn: ClientConnection, cmd: ParsedCommand) -> None:
         else:
             await conn.send(result.message)
 
+        if result.tool_message:
+            await conn.send(formatter.color(result.tool_message, Colors.YELLOW))
+
         if result.spot_picked_over:
             await conn.send(
                 formatter.color(
@@ -156,6 +159,9 @@ async def cmd_mine(conn: ClientConnection, cmd: ParsedCommand) -> None:
             await conn.send(formatter.color(result.hazard_message, Colors.RED))
             if result.damage_taken > 0 and not death:
                 await conn.send(f"Health: {character.health}/100")
+
+        if result.tool_message:
+            await conn.send(formatter.color(result.tool_message, Colors.YELLOW))
 
         if death:
             await conn.send(formatter.color(result.message, Colors.RED))

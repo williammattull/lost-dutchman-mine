@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database.models import Character, CharacterInventory, ItemDefinition
+from src.game.tools import get_best_tool, wear_tool
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,7 @@ class PanningResult:
     message: str = ""
     fatigue_cost: int = 0
     spot_picked_over: bool = False
+    tool_message: Optional[str] = None
 
 
 class PanningSystem:
@@ -149,12 +151,7 @@ class PanningSystem:
             return False, "You are too exhausted to pan for gold."
 
         # Check for gold pan in inventory
-        result = await session.execute(
-            select(CharacterInventory)
-            .where(CharacterInventory.character_id == character.id)
-            .where(CharacterInventory.item_definition_id == self.GOLD_PAN_ID)
-        )
-        pan = result.scalar_one_or_none()
+        pan = await get_best_tool(session, character.id, self.GOLD_PAN_ID)
 
         if not pan:
             return False, "You need a gold pan to pan for gold. Buy one at the Mercantile."
@@ -198,8 +195,10 @@ class PanningSystem:
         success_chance = self.success_chance_at(success_chance, spot)
         picked_over = self._add_wear(spot) >= self.PICKED_OVER_WEAR
 
-        # Apply fatigue
+        # Apply fatigue, and wear the pan
         character.fatigue = min(100, character.fatigue + self.FATIGUE_PER_PAN)
+        wear = await wear_tool(session, character.id, self.GOLD_PAN_ID)
+        tool_message = wear.message if wear else None
 
         # Roll for success
         if self.rng.random() > success_chance:
@@ -214,6 +213,7 @@ class PanningSystem:
                 message=self.rng.choice(messages),
                 fatigue_cost=self.FATIGUE_PER_PAN,
                 spot_picked_over=picked_over,
+                tool_message=tool_message,
             )
 
         # Determine quality of find
@@ -233,6 +233,7 @@ class PanningSystem:
             message=message,
             fatigue_cost=self.FATIGUE_PER_PAN,
             spot_picked_over=picked_over,
+            tool_message=tool_message,
         )
 
     def _roll_quality(self) -> GoldQuality:

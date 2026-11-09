@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database.models import Character, CharacterInventory, ItemDefinition
+from src.game.tools import get_best_tool, wear_tool
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ class MiningResult:
     hazard_occurred: bool = False
     hazard_message: str = ""
     damage_taken: int = 0
+    tool_message: Optional[str] = None
 
 
 class MiningSystem:
@@ -132,12 +134,7 @@ class MiningSystem:
             return False, "You are too exhausted to swing a pickaxe."
 
         # Check for pickaxe in inventory
-        result = await session.execute(
-            select(CharacterInventory)
-            .where(CharacterInventory.character_id == character.id)
-            .where(CharacterInventory.item_definition_id == self.PICKAXE_ID)
-        )
-        pickaxe = result.scalar_one_or_none()
+        pickaxe = await get_best_tool(session, character.id, self.PICKAXE_ID)
 
         if not pickaxe:
             return False, "You need a pickaxe to mine. Buy one at the Mercantile."
@@ -192,8 +189,10 @@ class MiningSystem:
             fatigue_cost=self.FATIGUE_PER_MINE,
         )
 
-        # Apply fatigue
+        # Apply fatigue, and wear the pickaxe
         character.fatigue = min(100, character.fatigue + self.FATIGUE_PER_MINE)
+        wear = await wear_tool(session, character.id, self.PICKAXE_ID)
+        result.tool_message = wear.message if wear else None
 
         # Check for hazards first
         if self._check_cave_in():

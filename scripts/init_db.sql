@@ -372,8 +372,8 @@ ON CONFLICT (from_room_id, direction) DO NOTHING;
 
 -- Tools
 INSERT INTO item_definitions (id, name, description, category, weight, base_price, durability, is_stackable) VALUES
-(1, 'Gold Pan', 'A sturdy metal pan for sifting river sediment. Essential for gold panning.', 'tool', 2.0, 5.00, 100, false),
-(2, 'Pickaxe', 'A heavy pickaxe for breaking rock. Required for mining.', 'tool', 8.0, 15.00, 100, false),
+(1, 'Gold Pan', 'A sturdy metal pan for sifting river sediment. Essential for gold panning.', 'tool', 2.0, 10.00, 100, false),
+(2, 'Pickaxe', 'A heavy pickaxe for breaking rock. Required for mining.', 'tool', 8.0, 30.00, 100, false),
 (3, 'Shovel', 'A reliable shovel for digging. Useful for mining operations.', 'tool', 6.0, 8.00, 100, false),
 (4, 'Fishing Pole', 'A simple cane pole with line. Good for catching fish.', 'tool', 3.0, 4.00, 100, false),
 (5, 'Lantern', 'An oil lantern that illuminates dark caves and mines.', 'tool', 2.0, 6.00, 100, false),
