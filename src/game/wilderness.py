@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from src.database.models import Room, RoomExit, Character
+from src.game.room import get_room_manager
 from src.database.models import ExploredCell as ExploredCellModel
 from src.world_gen.map_generator import (
     MapGenerator,
@@ -276,6 +277,13 @@ class WildernessManager:
         session.add(exit_to_town)
 
         await session.flush()
+
+        # Town rooms are cached at startup, before the map exists. The Desert
+        # Road was cached without its south exit, so drop the stale copies.
+        room_manager = get_room_manager()
+        room_manager.invalidate_cache(10)
+        room_manager.invalidate_cache(wilderness_entry_id)
+
         logger.info(f"Saved {rooms_created} wilderness rooms to database")
 
     def _generate_room_name(self, cell: WildernessCell, x: int, y: int) -> str:
