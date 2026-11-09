@@ -5,15 +5,17 @@ Players can pan for gold at river locations using a gold pan.
 
 import logging
 import random
+import time
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
-from typing import Optional, Tuple, List
+from typing import Callable, Dict, Hashable, Optional, Tuple, List
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database.models import Character, CharacterInventory, ItemDefinition
+from src.game.tools import get_best_tool, wear_tool
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +36,8 @@ class PanningResult:
     quantity: int = 0
     message: str = ""
     fatigue_cost: int = 0
+    spot_picked_over: bool = False
+    tool_message: Optional[str] = None
 
 
 class PanningSystem:
@@ -59,6 +63,15 @@ class PanningSystem:
     # Fatigue costs
     FATIGUE_PER_PAN = 3
 
+    # Spots wear out: every pan lowers that spot's success rate, and the wear
+    # fades with real time. Moving along the river costs fatigue, so it pays to
+    # work a spot a few times and then move on.
+    DEPLETION_PER_PAN = 1.0
+    SUCCESS_PENALTY_PER_WEAR = 0.05   # -5 percentage points per pan
+    MIN_SUCCESS_RATE = 0.15
+    RECOVERY_SECONDS_PER_WEAR = 60.0  # a spot fully recovers 1 wear per minute
+    PICKED_OVER_WEAR = 3.0            # warn once the spot is this worn
+
     # Quality to item mapping
     QUALITY_ITEMS = {
         GoldQuality.DUST: (51, 1),        # Gold Dust, qty 1
@@ -73,13 +86,45 @@ class PanningSystem:
         "oasis": -0.1,     # Slightly worse at oasis
     }
 
-    def __init__(self, seed: Optional[int] = None):
+    def __init__(
+        self,
+        seed: Optional[int] = None,
+        clock: Optional[Callable[[], float]] = None,
+    ):
         """Initialize panning system.
 
         Args:
             seed: Random seed for reproducibility (testing)
+            clock: Time source in seconds (testing); defaults to a monotonic clock
         """
         self.rng = random.Random(seed)
+        self._clock = clock or time.monotonic
+        # spot key -> (wear, time of last update). Shared by all players.
+        self._spot_wear: Dict[Hashable, Tuple[float, float]] = {}
+
+    def get_wear(self, spot: Optional[Hashable]) -> float:
+        """Current wear at a spot, after recovery. Forgets fully recovered spots."""
+        if spot is None or spot not in self._spot_wear:
+            return 0.0
+        wear, updated = self._spot_wear[spot]
+        recovered = (self._clock() - updated) / self.RECOVERY_SECONDS_PER_WEAR
+        wear = max(0.0, wear - recovered)
+        if wear == 0.0:
+            del self._spot_wear[spot]
+        return wear
+
+    def _add_wear(self, spot: Optional[Hashable]) -> float:
+        """Record a pan at a spot and return its new wear."""
+        if spot is None:
+            return 0.0
+        wear = self.get_wear(spot) + self.DEPLETION_PER_PAN
+        self._spot_wear[spot] = (wear, self._clock())
+        return wear
+
+    def success_chance_at(self, base_chance: float, spot: Optional[Hashable]) -> float:
+        """Apply a spot's wear to a success chance."""
+        penalty = self.get_wear(spot) * self.SUCCESS_PENALTY_PER_WEAR
+        return max(self.MIN_SUCCESS_RATE, base_chance - penalty)
 
     async def can_pan(
         self,
@@ -106,12 +151,7 @@ class PanningSystem:
             return False, "You are too exhausted to pan for gold."
 
         # Check for gold pan in inventory
-        result = await session.execute(
-            select(CharacterInventory)
-            .where(CharacterInventory.character_id == character.id)
-            .where(CharacterInventory.item_definition_id == self.GOLD_PAN_ID)
-        )
-        pan = result.scalar_one_or_none()
+        pan = await get_best_tool(session, character.id, self.GOLD_PAN_ID)
 
         if not pan:
             return False, "You need a gold pan to pan for gold. Buy one at the Mercantile."
@@ -125,6 +165,7 @@ class PanningSystem:
         terrain: str,
         x: Optional[int] = None,
         y: Optional[int] = None,
+        spot_id: Optional[int] = None,
     ) -> PanningResult:
         """Attempt to pan for gold.
 
@@ -134,6 +175,7 @@ class PanningSystem:
             terrain: Current terrain type
             x: Optional x coordinate for location-based bonuses
             y: Optional y coordinate for location-based bonuses
+            spot_id: Room ID, used to track wear when there are no coordinates
 
         Returns:
             PanningResult with outcome
@@ -148,8 +190,15 @@ class PanningSystem:
             location_bonus = ((location_seed * 31337) % 100) / 500 - 0.1  # -0.1 to +0.1
             success_chance += location_bonus
 
-        # Apply fatigue
+        # Worn-out spots pay less; every pan wears the spot further
+        spot = (x, y) if x is not None and y is not None else spot_id
+        success_chance = self.success_chance_at(success_chance, spot)
+        picked_over = self._add_wear(spot) >= self.PICKED_OVER_WEAR
+
+        # Apply fatigue, and wear the pan
         character.fatigue = min(100, character.fatigue + self.FATIGUE_PER_PAN)
+        wear = await wear_tool(session, character.id, self.GOLD_PAN_ID)
+        tool_message = wear.message if wear else None
 
         # Roll for success
         if self.rng.random() > success_chance:
@@ -163,6 +212,8 @@ class PanningSystem:
                 success=False,
                 message=self.rng.choice(messages),
                 fatigue_cost=self.FATIGUE_PER_PAN,
+                spot_picked_over=picked_over,
+                tool_message=tool_message,
             )
 
         # Determine quality of find
@@ -181,6 +232,8 @@ class PanningSystem:
             quantity=quantity,
             message=message,
             fatigue_cost=self.FATIGUE_PER_PAN,
+            spot_picked_over=picked_over,
+            tool_message=tool_message,
         )
 
     def _roll_quality(self) -> GoldQuality:

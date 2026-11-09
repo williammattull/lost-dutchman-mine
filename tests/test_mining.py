@@ -32,11 +32,11 @@ class TestMiningSystem:
 
         results = [system._roll_ore_type(system.NORMAL_ORE_CHANCES) for _ in range(1000)]
 
-        # Copper should be most common
-        copper_count = results.count(OreType.COPPER)
-        gold_count = results.count(OreType.GOLD_NUGGET)
-
-        assert copper_count > gold_count * 5
+        # Copper should be most common, gold nuggets the rarest
+        counts = {ore: results.count(ore) for ore in set(results)}
+        assert max(counts, key=counts.get) == OreType.COPPER
+        assert min(counts, key=counts.get) == OreType.GOLD_NUGGET
+        assert counts[OreType.COPPER] > counts[OreType.GOLD_NUGGET] * 3
 
     def test_ore_distribution_lost_dutchman(self):
         """Test Lost Dutchman Mine has better gold chances."""

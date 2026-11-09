@@ -372,8 +372,8 @@ ON CONFLICT (from_room_id, direction) DO NOTHING;
 
 -- Tools
 INSERT INTO item_definitions (id, name, description, category, weight, base_price, durability, is_stackable) VALUES
-(1, 'Gold Pan', 'A sturdy metal pan for sifting river sediment. Essential for gold panning.', 'tool', 2.0, 5.00, 100, false),
-(2, 'Pickaxe', 'A heavy pickaxe for breaking rock. Required for mining.', 'tool', 8.0, 15.00, 100, false),
+(1, 'Gold Pan', 'A sturdy metal pan for sifting river sediment. Essential for gold panning.', 'tool', 2.0, 10.00, 100, false),
+(2, 'Pickaxe', 'A heavy pickaxe for breaking rock. Required for mining.', 'tool', 8.0, 30.00, 100, false),
 (3, 'Shovel', 'A reliable shovel for digging. Useful for mining operations.', 'tool', 6.0, 8.00, 100, false),
 (4, 'Fishing Pole', 'A simple cane pole with line. Good for catching fish.', 'tool', 3.0, 4.00, 100, false),
 (5, 'Lantern', 'An oil lantern that illuminates dark caves and mines.', 'tool', 2.0, 6.00, 100, false),
@@ -433,7 +433,7 @@ INSERT INTO item_definitions (id, name, description, category, weight, base_pric
 (34, 'Fresh Bread', 'A loaf of fresh-baked bread from the bakery.', 'food', 0.5, 0.75, true, 20),
 (35, 'Cooked Fish', 'A freshly cooked fish. Delicious and nutritious.', 'food', 0.8, 1.00, true, 30),
 (36, 'Snake Meat', 'Cooked rattlesnake meat. Tastes like chicken.', 'food', 0.5, 0.50, true, 20),
-(37, 'Raw Fish', 'A fresh fish. Should be cooked before eating.', 'food', 0.8, 0.50, true, 10)
+(37, 'Raw Fish', 'A fresh fish. Henderson will buy it, or you can eat it as is.', 'food', 0.8, 1.50, true, 10)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
@@ -460,12 +460,12 @@ ON CONFLICT (id) DO UPDATE SET
 
 -- Ore and Valuables
 INSERT INTO item_definitions (id, name, description, category, weight, base_price, is_stackable) VALUES
-(50, 'Gold Nugget', 'A small nugget of pure gold. Worth its weight at the assay office.', 'ore', 0.2, 10.00, true),
-(51, 'Gold Dust', 'Fine particles of gold. Collected from panning.', 'ore', 0.1, 5.00, true),
-(52, 'Gold Ore', 'Raw rock containing gold deposits. Needs assaying.', 'ore', 2.0, 8.00, true),
-(53, 'Silver Ore', 'Raw rock containing silver deposits.', 'ore', 2.5, 4.00, true),
-(54, 'Copper Ore', 'Raw rock containing copper deposits.', 'ore', 3.0, 1.50, true),
-(55, 'Quartz Crystal', 'A beautiful quartz crystal. Sometimes contains gold.', 'ore', 1.0, 2.00, true)
+(50, 'Gold Nugget', 'A small nugget of pure gold. Worth its weight at the assay office.', 'ore', 0.2, 20.00, true),
+(51, 'Gold Dust', 'Fine particles of gold. Collected from panning.', 'ore', 0.1, 4.00, true),
+(52, 'Gold Ore', 'Raw rock containing gold deposits. Needs assaying.', 'ore', 2.0, 19.00, true),
+(53, 'Silver Ore', 'Raw rock containing silver deposits.', 'ore', 2.5, 11.00, true),
+(54, 'Copper Ore', 'Raw rock containing copper deposits.', 'ore', 3.0, 5.00, true),
+(55, 'Quartz Crystal', 'A beautiful quartz crystal. Sometimes contains gold.', 'ore', 1.0, 6.00, true)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
@@ -525,7 +525,7 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO npc_definitions (id, name, description, npc_type, dialogue, buys_categories, sells_items) VALUES
 (1, 'Mr. Henderson', 'A portly man with spectacles and a merchant''s keen eye.', 'shopkeeper',
     'Welcome to Henderson''s Mercantile! We have everything a prospector needs.',
-    '["ore", "misc"]',
+    '["ore", "misc", "food"]',
     '[1, 2, 3, 4, 5, 6, 7, 10, 11, 20, 21, 25, 26, 30, 31, 32, 33, 34, 80]'
 )
 ON CONFLICT (id) DO UPDATE SET

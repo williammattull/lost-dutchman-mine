@@ -15,6 +15,31 @@ from src.game.inventory import get_inventory_manager
 
 logger = logging.getLogger(__name__)
 
+MAX_QUANTITY = 99
+
+
+def parse_quantity(raw_args: str, allow_all: bool = False):
+    """Split "jerky 5", "5 jerky" or "raw fish all" into (name, quantity).
+
+    The name comes back lowercase. The quantity is an int, 1 when none is
+    given, or "all" (only when ``allow_all``). A quantity outside 1..MAX_QUANTITY
+    comes back as None so the caller can refuse it.
+    """
+    tokens = raw_args.lower().split()
+    quantity = 1
+
+    if len(tokens) > 1 and tokens[-1].isdigit():
+        quantity = int(tokens.pop())
+    elif len(tokens) > 1 and tokens[0].isdigit():
+        quantity = int(tokens.pop(0))
+    elif allow_all and len(tokens) > 1 and tokens[-1] == "all":
+        tokens.pop()
+        quantity = "all"
+
+    if quantity != "all" and not 1 <= quantity <= MAX_QUANTITY:
+        quantity = None
+    return " ".join(tokens), quantity
+
 
 @registry.command("buy")
 async def cmd_buy(conn: ClientConnection, cmd: ParsedCommand) -> None:
@@ -23,7 +48,10 @@ async def cmd_buy(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send("Buy what? Use 'list' to see available items.")
         return
 
-    item_name = cmd.raw_args.lower()
+    item_name, quantity = parse_quantity(cmd.raw_args)
+    if quantity is None:
+        await conn.send(f"You can buy between 1 and {MAX_QUANTITY} at a time.")
+        return
 
     db = get_database()
     econ_manager = get_economy_manager()
@@ -53,12 +81,12 @@ async def cmd_buy(conn: ClientConnection, cmd: ParsedCommand) -> None:
                 break
 
         if not target_item:
-            await conn.send(f"{shop.npc_name} doesn't sell '{cmd.raw_args}'.")
+            await conn.send(f"{shop.npc_name} doesn't sell '{item_name}'.")
             return
 
         # Try to buy
         success, message = await econ_manager.buy_item(
-            session, character, target_item.definition_id, 1
+            session, character, target_item.definition_id, quantity
         )
 
         await session.commit()
@@ -75,7 +103,10 @@ async def cmd_sell(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send("Sell what?")
         return
 
-    item_name = cmd.raw_args.lower()
+    item_name, quantity = parse_quantity(cmd.raw_args, allow_all=True)
+    if quantity is None:
+        await conn.send(f"You can sell between 1 and {MAX_QUANTITY} at a time, or ALL.")
+        return
 
     db = get_database()
     econ_manager = get_economy_manager()
@@ -103,12 +134,15 @@ async def cmd_sell(conn: ClientConnection, cmd: ParsedCommand) -> None:
         target_item = inventory.get_item_by_name(item_name)
 
         if not target_item:
-            await conn.send(f"You don't have '{cmd.raw_args}'.")
+            await conn.send(f"You don't have '{item_name}'.")
             return
+
+        if quantity == "all":
+            quantity = target_item.quantity
 
         # Try to sell
         success, message = await econ_manager.sell_item(
-            session, character, target_item.id, 1, shop
+            session, character, target_item.id, quantity, shop
         )
 
         await session.commit()

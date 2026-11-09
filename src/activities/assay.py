@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database.models import Character, CharacterInventory, ItemDefinition
+from src.game.market import MarketSystem, get_market_system
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +24,21 @@ class OreAppraisal:
     quantity: int
     unit_value: Decimal
     total_value: Decimal
+
+
+@dataclass
+class PriceLine:
+    """One ore's current price at the assay office."""
+    item_id: int
+    name: str
+    price: Decimal
+    percent: int  # change from the normal price, in whole percent
+    trend: str  # "rising", "falling" or "steady"
+
+    def describe_change(self) -> str:
+        """e.g. "+7%, rising" or "normal, steady"."""
+        change = "normal" if self.percent == 0 else f"{self.percent:+d}%"
+        return f"{change}, {self.trend}"
 
 
 @dataclass
@@ -39,12 +55,12 @@ class AssaySystem:
 
     # Ore item IDs and their base values
     ORE_VALUES = {
-        50: Decimal("10.00"),  # Gold Nugget
-        51: Decimal("5.00"),   # Gold Dust
-        52: Decimal("8.00"),   # Gold Ore
-        53: Decimal("4.00"),   # Silver Ore
-        54: Decimal("1.50"),   # Copper Ore
-        55: Decimal("2.00"),   # Quartz Crystal
+        50: Decimal("20.00"),  # Gold Nugget
+        51: Decimal("4.00"),   # Gold Dust
+        52: Decimal("19.00"),  # Gold Ore
+        53: Decimal("11.00"),  # Silver Ore
+        54: Decimal("5.00"),   # Copper Ore
+        55: Decimal("6.00"),   # Quartz Crystal
     }
 
     # Ore names for display
@@ -59,6 +75,39 @@ class AssaySystem:
 
     # Room ID for Assay Office
     ASSAY_OFFICE_ROOM_ID = 5
+
+    def __init__(self, market: Optional[MarketSystem] = None):
+        """Create the assay system.
+
+        Args:
+            market: Price source (testing); defaults to the global market
+        """
+        self._market = market
+
+    @property
+    def market(self) -> MarketSystem:
+        return self._market or get_market_system()
+
+    def unit_value(self, item_id: int) -> Decimal:
+        """What the assayer pays for one unit of an ore right now."""
+        base = self.ORE_VALUES.get(item_id)
+        if base is None:
+            return Decimal("0")
+        return self.market.price(item_id, base)
+
+    def price_board(self) -> List[PriceLine]:
+        """Current price, change from normal and trend for every ore."""
+        market = self.market
+        return [
+            PriceLine(
+                item_id=item_id,
+                name=self.ORE_NAMES[item_id],
+                price=self.unit_value(item_id),
+                percent=market.percent_vs_base(item_id),
+                trend=market.trend(item_id),
+            )
+            for item_id in self.ORE_VALUES
+        ]
 
     async def get_ore_inventory(
         self,
@@ -87,7 +136,7 @@ class AssaySystem:
         for item in items:
             item_id = item.item_definition_id
             name = self.ORE_NAMES.get(item_id, "Unknown Ore")
-            value = self.ORE_VALUES.get(item_id, Decimal("0"))
+            value = self.unit_value(item_id)
             inventory.append((item_id, name, item.quantity, value))
 
         return inventory
@@ -249,7 +298,7 @@ class AssaySystem:
 
         # Calculate value
         name = self.ORE_NAMES[item_id]
-        unit_value = self.ORE_VALUES[item_id]
+        unit_value = self.unit_value(item_id)
         total_value = unit_value * quantity
 
         # Remove from inventory

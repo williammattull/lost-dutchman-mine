@@ -328,8 +328,8 @@ Water: only the single river and the oases. There are no wells.
 | Info | `look` (`l`), `time`, `weather`, `status` (`st`, `stats`), `help`, `map`, `who` |
 | Wilderness | `survey`, `coordinates`, `wildmap`, `exploration` |
 | Inventory | `inventory` (`i`), `get` / `take`, `drop`, `examine` (`ex`), `equip`, `unequip`, `use`, `eat`, `drink`, `fill` (`refill`) |
-| Economy | `buy`, `sell`, `list`, `balance`, `deposit`, `withdraw` |
-| Activities | `pan`, `mine`, `fish`, `appraise`, `assay` |
+| Economy | `buy <item> [qty]`, `sell <item> [qty\|all]`, `list`, `balance`, `deposit`, `withdraw` |
+| Activities | `pan`, `mine`, `fish`, `appraise`, `prices`, `assay` |
 | Combat | `attack` (`kill`, `k`, `fight`), `flee` (`run`) |
 | Bounty and health | `wanted`, `bounty`, `effects`, `cure` |
 | Resting | `rest` (`sleep`), `camp` |
@@ -338,7 +338,7 @@ Water: only the single river and the oases. There are no wells.
 
 Notes:
 - `eq` (equipment) and `sc` (score) are aliased but have no handler.
-- `buy` and `sell` always trade **one** unit.
+- `buy` and `sell` take a quantity of 1-99: `buy jerky 5`, `buy 5 jerky`, `sell raw fish 3`, or `sell raw fish all`. With no quantity they trade one. You cannot sell more than you hold.
 - `drop` drops one unit.
 - Commands are blocked during combat: `go` requires you to `attack` or `flee` first.
 
@@ -357,11 +357,11 @@ Only **tools and weapons** are equippable, one of each category at a time.
 
 ### Items
 
-**Tools** (all durability 100, not consumed)
+**Tools** (the Gold Pan and Pickaxe wear out, see [Tool wear](#tool-wear); the others never do)
 | ID | Item | Price | Wt | Use |
 |---|---|---|---|---|
-| 1 | Gold Pan | $5 | 2.0 | Required to `pan` |
-| 2 | Pickaxe | $15 | 8.0 | Required to `mine` |
+| 1 | Gold Pan | $10 | 2.0 | Required to `pan` |
+| 2 | Pickaxe | $30 | 8.0 | Required to `mine` |
 | 3 | Shovel | $8 | 6.0 | No use |
 | 4 | Fishing Pole | $4 | 3.0 | Required to `fish` |
 | 5 | Lantern | $6 | 2.0 | Required to `mine` in caves |
@@ -421,17 +421,17 @@ New and existing canteens start **full**.
 ### Shops
 | NPC | Location | Sells | Buys |
 |---|---|---|---|
-| Mr. Henderson | Mercantile | Pan, pickaxe, shovel, pole, lantern, compass, rope, canteens, revolver, knife, ammo, food (jerky, hardtack, beans, peaches, bread), bandages | **ore, misc** |
+| Mr. Henderson | Mercantile | Pan, pickaxe, shovel, pole, lantern, compass, rope, canteens, revolver, knife, ammo, food (jerky, hardtack, beans, peaches, bread), bandages | **ore, misc, food** |
 | Old Murphy | Livery | Saddlebag only | nothing |
 | Bartender Jake | Saloon | Whiskey, Sarsaparilla, Coffee | nothing |
 | Doc Morrison | Doctor's Office (room 9) | Bandages, Antivenom, Healing Tonic, Fatigue Tonic | nothing |
 | The Assayer | Assay Office | Mining Claim Deed | ore |
 
 - Shop stock is **infinite**.
-- Buy price = base price. There are no markups, haggling or price changes.
+- Buy price = base price. There are no markups or haggling. Shop prices do not change; only assay ore prices do (see section 12).
 - Sell price = **50% of base x condition%**, minimum $0.01.
-- Tools, weapons, food and drink **cannot be sold**.
-- **Gold is worth more at the Assay Office**: it pays full face value (section 12), while Henderson pays 50% for ore.
+- **Food** can be sold to Henderson (a Raw Fish sells for $0.75). Tools, weapons and drink **cannot be sold**.
+- **Ore is worth more at the Assay Office**: it pays the full current market price (section 12), while Henderson pays 50% of the base price.
 
 ### Bank (Bank of Goldfield, room 6)
 `deposit <amount>`, `withdraw <amount>`, `balance`. There is no interest.
@@ -443,7 +443,7 @@ New and existing canteens start **full**.
 
 ### Shared rules
 - All three activities need fatigue **below 95**. Each attempt adds fatigue **even on failure**. There is a warning at 75.
-- Tools only need to be **in the inventory**, not equipped, and are never worn out.
+- Tools only need to be **in the inventory**, not equipped. The pan and pickaxe wear out (see [Tool wear](#tool-wear)).
 - No game-time cost and no cooldown: you can repeat commands at once.
 - Each map cell has a fixed hidden luck bonus of -10% to +10% for each activity. Rich and poor spots are stable.
 
@@ -452,9 +452,11 @@ New and existing canteens start **full**.
 |---|---|
 | Needs | River terrain and a Gold Pan |
 | Fatigue | +3 |
-| Success | 60% base, +/-10% by location (about 50-70%) |
+| Success | 60% base, +/-10% by location (about 50-70%), **minus 5 points per pan already done at this spot** (floor 15%) |
 | Find | Dust 60% (1 Gold Dust), Flakes 25% (2 Dust), Nugget 12% (1 Nugget), Large Nugget 3% (2 Nuggets) |
-| Value | About $7.30 per success, **about $4.40 per pan** |
+| Value | About $8.00 per success at base prices: **about $4.80 per pan at a fresh spot** ($1.60 per fatigue) |
+
+**Spots wear out.** Each river cell has its own wear, shared by every player. A pan adds 1 wear (hit or miss) and wear fades by 1 per real minute. At 3 wear the game warns that the spot is picked over. Moving along the river costs fatigue, so working a spot 4-5 times and then moving on pays about 60-95% of the fresh rate. Camping one spot for a whole fatigue bar pays far less. Wear is in memory and resets on restart.
 
 ### Mining (`mine`)
 | | |
@@ -462,18 +464,27 @@ New and existing canteens start **full**.
 | Needs | Mine or cave terrain and a Pickaxe. **Caves also need a Lantern** |
 | Fatigue | +5 |
 | Cave-in | **5% per swing**: 5-15 damage (checked before the ore roll) |
-| Success | Mine 70%, cave 50%, Lost Dutchman 85%, +/-10% by location |
-| Quantity | 1, with a 15% chance of 2 |
+| Success | Mine 70%, cave 65%, Lost Dutchman 85%, +/-10% by location |
+| Quantity | 1, with a 15% chance of 2 (40% at the Lost Dutchman) |
 
-| Ore | Normal | Lost Dutchman |
-|---|---|---|
-| Copper | 35% | 5% |
-| Quartz | 30% | 10% |
-| Silver | 20% | 15% |
-| Gold Ore | 12% | 40% |
-| Gold Nugget | 3% | 30% |
+| Ore | Mine | Cave | Lost Dutchman |
+|---|---|---|---|
+| Copper | 30% | 5% | 2% |
+| Quartz | 27% | 5% | 3% |
+| Silver | 23% | 20% | 10% |
+| Gold Ore | 15% | 40% | 45% |
+| Gold Nugget | 5% | 30% | 40% |
 
-About $3.70 per success normally and **$8.10 at the Lost Dutchman**.
+Mining pays more as the trip gets harder, measured against panning at a fresh spot ($1.60 per fatigue). At base prices:
+
+| Where | Per swing | Per fatigue | vs panning |
+|---|---|---|---|
+| Abandoned mine | about $7.65 | $1.53 | 0.96x |
+| Cave | about $12.20 | $2.44 | 1.5x |
+| Lost Dutchman | about $21.30 | $4.27 | 2.7x |
+
+`tests/test_economy_balance.py` computes these from the real constants and fails if the ratios drift.
+
 A cave-in that takes you to 0 health is a death (see [Death](#death)).
 
 ### Fishing (`fish`)
@@ -484,26 +495,40 @@ A cave-in that takes you to 0 health is a death (see [Death](#death)).
 | Success | 55% base. Dawn (5-7) +15%, dusk (17-19) +15%, night (21-04) -10%, +/-10% by location |
 | Catch | Small 40% (1 fish), Medium 40% (1), Large 15% (2), Trophy 5% (3) |
 
-All catches give **Raw Fish** (+10 hunger). Fish cannot be sold, so fishing is a food source only.
+All catches give **Raw Fish** (+10 hunger, or $0.75 each to Henderson). Fishing is a modest income (about $0.26 per fatigue) and mainly a food source.
 
-### Assay Office (`appraise`, `assay`)
-Fixed prices per unit, with no purity, fees or fluctuation:
+### Assay Office (`appraise`, `prices`, `assay`)
+The assayer pays the **current price**, which drifts around these base prices. There is no purity or fee.
 
-| Ore | Price |
-|---|---|
-| Gold Nugget | $10.00 |
-| Gold Ore | $8.00 |
-| Gold Dust | $5.00 |
-| Silver Ore | $4.00 |
-| Quartz Crystal | $2.00 |
-| Copper Ore | $1.50 |
+| Ore | Base price | Market |
+|---|---|---|
+| Gold Nugget | $20.00 | Gold |
+| Gold Ore | $19.00 | Gold |
+| Silver Ore | $11.00 | Silver |
+| Quartz Crystal | $6.00 | Quartz |
+| Copper Ore | $5.00 | Copper |
+| Gold Dust | $4.00 | Gold |
+
+**Price swings** (`src/game/market.py`). Each market has a multiplier that does a random walk every survival tick (30 s): it moves up to 3% at random and is pulled 10% of the way back toward normal, and it stays between **70% and 130%** of base. Gold nuggets, dust and ore move together. Prices are in memory and reset to normal on restart.
+
+- `prices` (at the Assay Office) lists each ore's current price, its change from normal and its trend (rising, falling or steady).
+- `appraise` and `assay` use the same current prices.
 
 - `assay` (alone), `assay all` and `assay everything` sell **all** ore.
 - `assay <name>` sells the **whole stack** of every ore matching the name. There is no partial sale command.
 - **[STUB]** Claim registration is not implemented.
 
+### Tool wear
+
+(`src/game/tools.py`.) The Gold Pan and Pickaxe lose **3 condition per use**, so a tool lasts **34 uses**: about one full fatigue bar of panning, or a bit over one of mining. A tool at 0 **snaps and is removed**, and a new one costs $10 (pan) or $30 (pickaxe).
+
+- The best-condition copy is used, so a spare never hurts.
+- The player is warned once at 20 condition and again at 10.
+- Selling a worn tool is not possible, but condition shows in `inventory` once below 100.
+- At base prices, replacement costs about 6% of panning income and about 11% of normal mining income. The Pan and Pickaxe together ($40) fit in the $50 starting money.
+
 ### Money loop today
-Pan (about $4.40 per action, +3 fatigue) is better per fatigue than mining a normal mine (about $2.60 per action, +5 fatigue). The only reason to mine is the Lost Dutchman. Nothing makes money except ore. Bounties pay $10-100 per outlaw, but only after a fight with a Bandit-class enemy.
+Panning is the easy income near town, but spots wear out, so it pays about $1.0-1.5 per fatigue once you move along the river. Mining pays more the farther and riskier it gets (mine, cave, Lost Dutchman). Fishing and selling food add a little. Tools wear out, a night's rest costs $5, and death costs a quarter of carried gold, so the money has things to do. Ore prices move, so the timing of a sale matters a little. Bounties pay $10-100 per outlaw, but only after a fight with a Bandit-class enemy.
 
 ---
 
@@ -583,10 +608,10 @@ When health reaches 0 in a fight (from an attack round or a failed flee), combat
 | **Lost Dutchman victory / claiming** | The mine location exists. There is no claim command, deed use or win condition |
 | **Cave and mine interiors** | Entrance cells only |
 | **Cooking** | None |
-| **Tool and weapon durability** | None |
+| **Weapon and other tool durability** | None. Only the Gold Pan and Pickaxe wear out |
 | **Trading, whisper, room-local chat, PvP** | None. `say` is global |
 | **Leaderboards, world events** | None |
-| **Newspaper hints, bank interest, price variation** | None |
+| **Newspaper hints, bank interest, shop price changes** | None. Only assay ore prices move |
 | **Night travel danger** (beyond encounter x1.5) | Deferred in the plan |
 
 ---
@@ -600,6 +625,7 @@ When health reaches 0 in a fight (from an attack round or a failed flee), combat
 - Every death now goes through one rule (see [Death](#death)).
 - Fatigue and health now have a recovery path (see [Resting](#resting)).
 - The canteen has a capacity, refills and tainted river water (see [Canteen and water](#canteen-and-water)).
+- The ore economy is rebalanced: mining scales with risk, panning spots wear out, tools wear out, fish are sellable, `buy`/`sell` take quantities, and assay prices drift (see sections 11 and 12).
 - Antivenom cures poison.
 
 Re-run `scripts/init_db.sql` on an existing database to add item 76.
@@ -612,7 +638,7 @@ Re-run `scripts/init_db.sql` on an existing database to add item 76.
 - On a status-effect upgrade, the stat penalties keep the old severity's values.
 - `say` and `shout` are broadcast to everyone, not the room.
 - Oasis panning is blocked (river only), so the oasis terrain-bonus code is dead.
-- `sell_specific_ore` (partial sales) exists but isn't wired to a command.
+- `assay` still sells whole stacks; `sell_specific_ore` (partial sales) exists but isn't wired to a command.
 - Rifle exists but isn't sold anywhere.
 
 ---
@@ -633,9 +659,9 @@ A starting list for the gameplay discussion. Each is grounded in the gaps above.
 7. ~~Add a death penalty.~~ Done (see [Death](#death)).
 
 **Economy**
-8. Rebalance the ore income: panning beats mining, and mining a normal mine is barely worth the fatigue.
-9. Make fish sellable or cookable, and let `buy` / `sell` take quantities.
-10. Add price variation, assay purity or fees, and a use for surplus gold (bank interest, upgrades).
+8. ~~Rebalance the ore income.~~ Done (see section 12).
+9. ~~Make fish sellable and let `buy` / `sell` take quantities.~~ Done. Cooking is still open.
+10. ~~Add assay price variation.~~ Done. Assay purity or fees, and more uses for surplus gold (bank interest, upgrades), are still open.
 
 **Exploration and goals**
 11. Build the map-piece, mine-claim and victory chain (the intended end game).
