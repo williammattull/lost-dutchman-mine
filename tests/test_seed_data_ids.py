@@ -9,6 +9,7 @@ from src.activities.assay import AssaySystem
 from src.game.bounty import BountySystem
 from src.game.combat import CombatSystem
 from src.game.rest import REST_ROOM_ID
+from src.game.water import CANTEEN_CAPACITY, SALOON_ROOM_ID, WELL_ROOM_ID
 from src.game.status_effects import StatusEffectSystem
 
 SEED_SQL = (Path(__file__).parent.parent / "scripts" / "init_db.sql").read_text()
@@ -42,6 +43,8 @@ def _room_name(room_id: int) -> str:
         (CombatSystem.REVOLVER_ID, "Colt Revolver"),
         (CombatSystem.AMMUNITION_ID, "Revolver Ammunition"),
         (StatusEffectSystem.ANTIVENOM_ID, "Antivenom"),
+        (10, "Canteen"),
+        (11, "Large Canteen"),
     ],
 )
 def test_item_constants_match_seed(item_id, expected):
@@ -55,6 +58,8 @@ def test_item_constants_match_seed(item_id, expected):
         (BountySystem.SHERIFF_ROOM_ID, "Sheriff's Office"),
         (StatusEffectSystem.DOCTOR_ROOM_ID, "Doc Morrison's Office"),
         (REST_ROOM_ID, "The Dusty Nugget Saloon"),
+        (WELL_ROOM_ID, "Town Square"),
+        (SALOON_ROOM_ID, "The Dusty Nugget Saloon"),
     ],
 )
 def test_room_constants_match_seed(room_id, expected):
@@ -66,3 +71,8 @@ def test_combat_loot_ids_match_item_names():
     for enemy in CombatSystem.ENEMY_STATS.values():
         for loot in enemy["loot"]:
             assert _item_name(loot["item_id"]) == loot["name"]
+
+
+def test_canteen_capacity_ids_are_canteens():
+    for item_id in CANTEEN_CAPACITY:
+        assert "Canteen" in _item_name(item_id)

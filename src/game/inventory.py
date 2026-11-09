@@ -56,6 +56,10 @@ class Item:
     thirst_restore: Optional[int] = None
     is_stackable: bool = False
 
+    # Canteens only: drinks held (None = full) and whether the water is tainted
+    water: Optional[int] = None
+    water_tainted: bool = False
+
     @property
     def total_weight(self) -> Decimal:
         """Get total weight including quantity."""
@@ -217,6 +221,8 @@ class InventoryManager:
                 hunger_restore=item_def.hunger_restore,
                 thirst_restore=item_def.thirst_restore,
                 is_stackable=item_def.is_stackable,
+                water=inv_item.water,
+                water_tainted=bool(inv_item.water_tainted),
             ))
 
         return Inventory(character_id=character_id, items=items)

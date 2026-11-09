@@ -91,9 +91,15 @@ CREATE TABLE IF NOT EXISTS character_inventory (
     quantity INTEGER DEFAULT 1,
     condition INTEGER DEFAULT 100,  -- 0-100 durability
     is_equipped BOOLEAN DEFAULT FALSE,
+    water INTEGER,  -- canteens only: drinks held (NULL = full)
+    water_tainted BOOLEAN NOT NULL DEFAULT FALSE,  -- canteens only
 
     UNIQUE(character_id, item_definition_id, condition)
 );
+
+-- Upgrade existing databases that were created before water tracking
+ALTER TABLE character_inventory ADD COLUMN IF NOT EXISTS water INTEGER;
+ALTER TABLE character_inventory ADD COLUMN IF NOT EXISTS water_tainted BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- Room items (items on the ground)
 CREATE TABLE IF NOT EXISTS room_items (
@@ -170,8 +176,8 @@ CREATE INDEX IF NOT EXISTS idx_rooms_wilderness ON rooms(room_type) WHERE room_t
 -- Room 1: Town Square (central hub)
 INSERT INTO rooms (id, name, description, description_night, room_type) VALUES
 (1, 'Town Square',
-'You stand in the dusty town square of Goldfield, Arizona. The blazing sun beats down on the wooden buildings surrounding you. A large wooden signpost stands in the center, its arrows pointing to various establishments. To the north, the Saloon''s swinging doors beckon with promises of cool drinks. The Mercantile sits to the east, its windows displaying mining supplies. The Livery Stable is to the west, where horses whinny and stomp. A dusty road leads south toward the desert wilderness.',
-'You stand in the quiet town square of Goldfield. Oil lamps flicker in the windows of nearby buildings, casting dancing shadows on the dusty ground. The Saloon to the north still shows signs of life with piano music drifting out. The Mercantile to the east is dark and shuttered. The Livery Stable to the west is quiet save for the occasional snort of a sleeping horse. The road south disappears into the darkness of the desert.',
+'You stand in the dusty town square of Goldfield, Arizona. The blazing sun beats down on the wooden buildings surrounding you. A large wooden signpost stands in the center, its arrows pointing to various establishments, and a stone well stands beside it where travelers fill their canteens. To the north, the Saloon''s swinging doors beckon with promises of cool drinks. The Mercantile sits to the east, its windows displaying mining supplies. The Livery Stable is to the west, where horses whinny and stomp. A dusty road leads south toward the desert wilderness.',
+'You stand in the quiet town square of Goldfield. Oil lamps flicker in the windows of nearby buildings, casting dancing shadows on the dusty ground. The stone well by the signpost glints in the lamplight. The Saloon to the north still shows signs of life with piano music drifting out. The Mercantile to the east is dark and shuttered. The Livery Stable to the west is quiet save for the occasional snort of a sleeping horse. The road south disappears into the darkness of the desert.',
 'town')
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
@@ -383,8 +389,8 @@ ON CONFLICT (id) DO UPDATE SET
 
 -- Containers
 INSERT INTO item_definitions (id, name, description, category, weight, base_price, is_stackable) VALUES
-(10, 'Canteen', 'A leather-wrapped canteen that holds water. Essential for desert travel.', 'container', 1.0, 3.00, false),
-(11, 'Large Canteen', 'A large canteen that holds twice as much water as a regular one.', 'container', 1.5, 6.00, false),
+(10, 'Canteen', 'A leather-wrapped canteen that holds 6 drinks of water. Essential for desert travel. Use FILL at a river, oasis, well or the saloon.', 'container', 1.0, 3.00, false),
+(11, 'Large Canteen', 'A large canteen that holds twice as much water as a regular one (12 drinks).', 'container', 1.5, 6.00, false),
 (12, 'Saddlebag', 'Leather saddlebags for extra storage when traveling.', 'container', 4.0, 12.00, false)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,

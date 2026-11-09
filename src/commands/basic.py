@@ -371,6 +371,7 @@ async def cmd_help(conn: ClientConnection, cmd: ParsedCommand) -> None:
     await conn.send("Survival:")
     await conn.send("  eat <food>                       - Eat food to restore hunger")
     await conn.send("  drink [item]                     - Drink from canteen or item")
+    await conn.send("  fill                             - Fill canteen (river, oasis, well, saloon)")
     await conn.send("  status/stats                     - View your condition")
     await conn.send("  rest/sleep                       - Rent a bed at the saloon ($5)")
     await conn.send("  camp                             - Rest outdoors (slow, risky)")

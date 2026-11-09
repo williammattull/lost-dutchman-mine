@@ -159,7 +159,7 @@ Warnings fire when a stat crosses 50, 25 or 10 (for fatigue, the inverted value 
 | Stat | How |
 |---|---|
 | Hunger | `eat` food (see item table) |
-| Thirst | `drink` (the canteen gives +25, **infinite and free**), or drink items |
+| Thirst | `drink` from the canteen (+25 per drink, see [Canteen and water](#canteen-and-water)), or drink items |
 | Fatigue | `rest` at the saloon, `camp` outdoors, or a Fatigue Tonic (-40) |
 | Health | `rest`, `camp`, Bandages, Healing Tonic, doctor |
 
@@ -327,7 +327,7 @@ Water: only the single river and the oases. There are no wells.
 | Movement | `go <dir>`, `n/s/e/w`, `enter`, `exit`, `leave` (diagonals and up/down parse but have no exits) |
 | Info | `look` (`l`), `time`, `weather`, `status` (`st`, `stats`), `help`, `map`, `who` |
 | Wilderness | `survey`, `coordinates`, `wildmap`, `exploration` |
-| Inventory | `inventory` (`i`), `get` / `take`, `drop`, `examine` (`ex`), `equip`, `unequip`, `use`, `eat`, `drink` |
+| Inventory | `inventory` (`i`), `get` / `take`, `drop`, `examine` (`ex`), `equip`, `unequip`, `use`, `eat`, `drink`, `fill` (`refill`) |
 | Economy | `buy`, `sell`, `list`, `balance`, `deposit`, `withdraw` |
 | Activities | `pan`, `mine`, `fish`, `appraise`, `assay` |
 | Combat | `attack` (`kill`, `k`, `fight`), `flee` (`run`) |
@@ -368,7 +368,7 @@ Only **tools and weapons** are equippable, one of each category at a time.
 | 6 | Compass | $10 | 0.5 | No use |
 | 7 | Rope | $3 | 5.0 | No use |
 
-**Containers**: Canteen $3, Large Canteen $6, Saddlebag $12. None have capacity or fill levels.
+**Containers**: Canteen $3 (holds 6 drinks), Large Canteen $6 (holds 12 drinks), Saddlebag $12 (no effect). See [Canteen and water](#canteen-and-water).
 
 **Weapons / ammo**: Colt Revolver $25 (dmg 25), Hunting Knife $8 (dmg 10), Rifle $45 (dmg 35, **not sold anywhere**), Revolver Ammo $2, Rifle Ammo $3. The weapon damage values in the DB are **not used** by combat, which has its own fixed damage numbers (section 13).
 
@@ -385,8 +385,34 @@ Water (+25, free, never stocked), Sarsaparilla $0.50 (+20), Coffee $0.25 (+15), 
 
 **Misc**: Tobacco, Playing Cards, Lucky Horseshoe, Newspaper, Mining Claim Deed ($25), Wanted Poster, Stolen Goods ($8, dropped by Bandits, sold to Henderson). None have effects. Four map pieces (NE/NW/SE/SW) exist as items with no source.
 
-### Drinking from the canteen
-`drink` with no argument works from any canteen, **anywhere**, for +25 thirst. It is never consumed and has no water level.
+### Canteen and water
+
+(`src/game/water.py`.) Each canteen tracks how much water it holds. `inventory` shows the level, e.g. `Canteen [4/6 drinks]` or `[empty]`.
+
+| | Canteen | Large Canteen |
+|---|---|---|
+| Capacity | **6 drinks** | **12 drinks** |
+| One drink | +25 thirst | +25 thirst |
+
+New and existing canteens start **full**.
+
+**`drink`** (no argument) takes one drink from the first canteen that has water. It is refused when the canteen is empty, or when thirst is already 100 (the water is kept).
+
+**`fill`** (alias `refill`) tops up every canteen you carry:
+
+| Source | Where | Cost | Water |
+|---|---|---|---|
+| Town well | Town Square | Free | Clean |
+| Saloon barrel | Dusty Nugget Saloon | $0.10 | Clean |
+| Oasis | Oasis cells | Free | Clean |
+| River | River cells | Free | **Tainted** (murky) |
+
+- A drink from a **tainted** canteen has a **15% chance** of a mild poisoning (severity 1, the normal poisoned effect: cured by antivenom or the doctor, and it blocks `rest`).
+- Clean water does **not** wash a tainted canteen clean. The tainted water has to run out first, and the flag clears when the canteen is empty.
+- `fill` is refused during combat, when no water is here, when every canteen is already full, or when you can't afford the saloon's $0.10. You are never charged for a refill that adds nothing.
+- Water level and the tainted flag are saved with the canteen. Existing databases need the new columns; see below.
+
+**Existing databases.** Re-run `scripts/init_db.sql`. It adds the `water` and `water_tainted` columns with `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, and updates the Town Square description to mention the well.
 
 ---
 
@@ -556,7 +582,6 @@ When health reaches 0 in a fight (from an attack round or a failed flee), combat
 | **Map pieces** | Items exist (IDs 60-63) with no way to find, combine or read them |
 | **Lost Dutchman victory / claiming** | The mine location exists. There is no claim command, deed use or win condition |
 | **Cave and mine interiors** | Entrance cells only |
-| **Canteen fill levels, wells, refilling** | Infinite canteen |
 | **Cooking** | None |
 | **Tool and weapon durability** | None |
 | **Trading, whisper, room-local chat, PvP** | None. `say` is global |
@@ -574,6 +599,7 @@ When health reaches 0 in a fight (from an attack round or a failed flee), combat
 - Bounty capture and combat defeat are wired up (sections 13 and 14).
 - Every death now goes through one rule (see [Death](#death)).
 - Fatigue and health now have a recovery path (see [Resting](#resting)).
+- The canteen has a capacity, refills and tainted river water (see [Canteen and water](#canteen-and-water)).
 - Antivenom cures poison.
 
 Re-run `scripts/init_db.sql` on an existing database to add item 76.
@@ -602,7 +628,7 @@ A starting list for the gameplay discussion. Each is grounded in the gaps above.
 
 **Survival loop**
 4. ~~Add `sleep` / `rest`.~~ Done (see [Resting](#resting)).
-5. Give the canteen a capacity, and add refills at the river, oases and a town well.
+5. ~~Give the canteen a capacity and refills.~~ Done (see [Canteen and water](#canteen-and-water)).
 6. Apply Exhausted, Dehydrated and Starving automatically and use their penalties.
 7. ~~Add a death penalty.~~ Done (see [Death](#death)).
 
