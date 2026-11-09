@@ -65,7 +65,9 @@ async def cmd_pan(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         # Perform panning
         await conn.send("You dip your pan into the river and swirl the water...")
-        result = await panning.pan_for_gold(session, character, terrain, x, y)
+        result = await panning.pan_for_gold(
+            session, character, terrain, x, y, spot_id=room.id
+        )
 
         await session.commit()
 
@@ -74,6 +76,15 @@ async def cmd_pan(conn: ClientConnection, cmd: ParsedCommand) -> None:
             await conn.send(formatter.color(result.message, Colors.YELLOW))
         else:
             await conn.send(result.message)
+
+        if result.spot_picked_over:
+            await conn.send(
+                formatter.color(
+                    "This spot is getting picked over. Try somewhere upstream or "
+                    "downstream, or come back later.",
+                    Colors.YELLOW,
+                )
+            )
 
         # Show fatigue warning if high
         if character.fatigue >= 75:
