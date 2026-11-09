@@ -136,6 +136,9 @@ class EconomyManager:
         Returns:
             Tuple of (success, message)
         """
+        if quantity < 1:
+            return False, "You have to buy at least one."
+
         # Get item definition
         result = await session.execute(
             select(ItemDefinition).where(ItemDefinition.id == item_def_id)
@@ -172,7 +175,8 @@ class EconomyManager:
         character.money -= total_cost
         await session.flush()
 
-        return True, f"You buy {item_def.name} for ${total_cost:.2f}."
+        what = item_def.name if quantity == 1 else f"{quantity}x {item_def.name}"
+        return True, f"You buy {what} for ${total_cost:.2f}."
 
     async def sell_item(
         self,
@@ -194,6 +198,9 @@ class EconomyManager:
         Returns:
             Tuple of (success, message)
         """
+        if quantity < 1:
+            return False, "You have to sell at least one."
+
         # Get inventory item
         result = await session.execute(
             select(CharacterInventory, ItemDefinition)
@@ -206,6 +213,9 @@ class EconomyManager:
             return False, "You don't have that item."
 
         inv_item, item_def = row
+
+        if quantity > inv_item.quantity:
+            return False, f"You only have {inv_item.quantity} {item_def.name}."
 
         # Check if shop buys this category
         if shop and item_def.category not in shop.buys_categories:
@@ -232,7 +242,8 @@ class EconomyManager:
         character.money += sell_price
         await session.flush()
 
-        return True, f"You sell {item_def.name} for ${sell_price:.2f}."
+        what = item_def.name if quantity == 1 else f"{quantity}x {item_def.name}"
+        return True, f"You sell {what} for ${sell_price:.2f}."
 
     async def deposit_money(
         self,
