@@ -14,6 +14,7 @@ from src.server.output_formatter import formatter, Colors
 from src.game.room import get_room_manager
 from src.game.wilderness import get_wilderness_manager
 from src.game.time_system import get_game_time
+from src.game.death import apply_death
 from src.activities.panning import get_panning_system
 from src.activities.mining import get_mining_system
 from src.activities.fishing import get_fishing_system
@@ -135,13 +136,20 @@ async def cmd_mine(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send("You swing your pickaxe at the rock face...")
         result = await mining.mine_ore(session, character, terrain, is_lost_dutchman, x, y)
 
+        death = apply_death(character) if character.health <= 0 else None
+
         await session.commit()
 
         # Display hazard if occurred
         if result.hazard_occurred:
             await conn.send(formatter.color(result.hazard_message, Colors.RED))
-            if result.damage_taken > 0:
+            if result.damage_taken > 0 and not death:
                 await conn.send(f"Health: {character.health}/100")
+
+        if death:
+            await conn.send(formatter.color(result.message, Colors.RED))
+            await conn.send(death.summary())
+            return
 
         # Display result
         if result.success:

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from src.commands.combat import _apply_defeat, _record_capture
 from src.game.bounty import BountySystem
 from src.game.combat import CombatSystem, EnemyType
+from src.game.death import RESPAWN_HEALTH
 from src.game.status_effects import StatusEffectSystem, StatusEffectType
 
 CHARACTER_ID = 7
@@ -137,15 +138,21 @@ class TestDefeat:
         combat = CombatSystem(seed=1)
         status = StatusEffectSystem()
         monkeypatch.setattr("src.commands.combat.get_combat_system", lambda: combat)
-        monkeypatch.setattr("src.commands.combat.get_status_system", lambda: status)
+        monkeypatch.setattr("src.game.death.get_combat_system", lambda: combat)
+        monkeypatch.setattr("src.game.death.get_status_system", lambda: status)
         combat.start_combat(CHARACTER_ID, combat.create_enemy(EnemyType.RATTLESNAKE))
         status.apply_effect(CHARACTER_ID, StatusEffectType.POISONED, severity=2)
-        character = SimpleNamespace(health=0, current_room_id=1000)
+        character = SimpleNamespace(
+            id=CHARACTER_ID, health=0, hunger=80, thirst=80, fatigue=10,
+            money=Decimal("40.00"), current_room_id=1000,
+        )
 
-        _apply_defeat(character, CHARACTER_ID)
+        message = _apply_defeat(character, CHARACTER_ID)
 
-        assert character.health == combat.DEFEAT_RESPAWN_HEALTH
+        assert character.health == RESPAWN_HEALTH
         assert character.current_room_id == status.DOCTOR_ROOM_ID
+        assert character.money == Decimal("30.00")
+        assert "$10.00" in message
         assert not combat.is_in_combat(CHARACTER_ID)
         assert status.get_effects(CHARACTER_ID) == []
 

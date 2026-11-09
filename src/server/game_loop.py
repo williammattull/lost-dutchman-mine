@@ -11,6 +11,7 @@ from src.database.models import Character
 from src.game.time_system import get_game_time
 from src.game.room import get_room_manager
 from src.game.survival import get_survival_system
+from src.game.death import apply_death
 from .connection import ClientConnection, ConnectionManager, ConnectionState
 from .command_parser import registry
 from .login_handler import handle_login_flow
@@ -163,15 +164,10 @@ async def survival_tick() -> None:
                     pass
 
             if died:
-                # Handle death (for now just reset stats)
-                character.health = 100
-                character.hunger = 50
-                character.thirst = 50
-                character.fatigue = 0
-                character.current_room_id = 1  # Reset to town square
+                death = apply_death(character)
                 try:
-                    await conn.send("\nYou have died and been brought back to town.")
-                    await conn.send("A kind stranger found you and nursed you back to health.")
+                    await conn.send("\nYou have died!")
+                    await conn.send(death.summary())
                 except Exception:
                     pass
 
