@@ -46,6 +46,9 @@ class ClientConnection:
         self.character_id: Optional[int] = None
         self.username: Optional[str] = None
         self._pending_input: Optional[str] = None  # For multi-step processes
+        # A line typed while a command was waiting (e.g. camping); the main
+        # loop runs it next instead of reading a new line.
+        self.queued_line: Optional[str] = None
 
         # Get client address
         peername = writer.get_extra_info("peername")
@@ -208,6 +211,20 @@ class ClientConnection:
         except Exception as e:
             logger.error(f"Error reading from {self.address}: {e}")
             return None
+
+    async def wait_for_interrupt(self, seconds: float) -> bool:
+        """Wait up to ``seconds`` for the player to type something.
+
+        Returns True if the player typed a line or disconnected (the line is
+        kept in ``queued_line`` so the main loop still runs it), or False if
+        the time elapsed quietly.
+        """
+        try:
+            line = await asyncio.wait_for(self.readline(), timeout=seconds)
+        except asyncio.TimeoutError:
+            return False
+        self.queued_line = line
+        return True
 
     async def close(self) -> None:
         """Close the connection."""
