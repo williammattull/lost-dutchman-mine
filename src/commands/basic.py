@@ -395,6 +395,7 @@ async def cmd_help(conn: ClientConnection, cmd: ParsedCommand) -> None:
     await conn.send("  mine                             - Mine for ore (in cave/mine)")
     await conn.send("  fish                             - Fish (at river)")
     await conn.send("  appraise                         - Appraise ore value")
+    await conn.send("  prices                           - Today's ore prices (at assay office)")
     await conn.send("  assay [all]                      - Sell ore at assay office")
     await conn.send("")
     await conn.send("Combat:")

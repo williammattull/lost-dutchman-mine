@@ -12,6 +12,7 @@ from src.game.time_system import get_game_time
 from src.game.room import get_room_manager
 from src.game.survival import get_survival_system
 from src.game.death import apply_death
+from src.game.market import get_market_system
 from .connection import ClientConnection, ConnectionManager, ConnectionState
 from .command_parser import registry
 from .login_handler import handle_login_flow
@@ -113,6 +114,9 @@ async def survival_tick() -> None:
     weather = get_weather_system()
     game_time = get_game_time()
     status_system = get_status_system()
+
+    # Ore prices drift every tick, whether or not anyone is online
+    get_market_system().tick()
 
     # Tick weather
     weather_msg = weather.tick(is_day=not game_time.is_night)

@@ -287,7 +287,38 @@ async def cmd_appraise(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send("")
         await conn.send(f"Total value: ${total:.2f}")
         await conn.send("")
+        await conn.send("Prices change through the day. Type 'prices' to see the market.")
         await conn.send("Type 'assay' or 'assay all' to sell your ore.")
+
+
+@registry.command("prices")
+async def cmd_prices(conn: ClientConnection, cmd: ParsedCommand) -> None:
+    """Show today's ore prices at the assay office."""
+    db = get_database()
+    room_manager = get_room_manager()
+    assay = get_assay_system()
+
+    async with db.session() as session:
+        char_result = await session.execute(
+            select(Character).where(Character.id == conn.character_id)
+        )
+        character = char_result.scalar_one_or_none()
+
+        if not character:
+            await conn.send(formatter.error("Character not found."))
+            return
+
+        room = await room_manager.get_room(session, character.current_room_id)
+        if not room or room.id != assay.ASSAY_OFFICE_ROOM_ID:
+            await conn.send("The assay office posts the day's ore prices. Go there to read them.")
+            return
+
+    await conn.send("")
+    await conn.send("=== Assay Office Prices ===")
+    await conn.send("")
+    for line in assay.price_board():
+        await conn.send(f"  {line.name:<16} ${line.price:>6.2f}   ({line.describe_change()})")
+    await conn.send("")
 
 
 @registry.command("assay")
