@@ -65,6 +65,9 @@ class Character(Base):
     # Location
     current_room_id = Column(Integer, default=1)
 
+    # Staked the Lost Dutchman Mine but not registered it in town yet
+    claim_staked = Column(Boolean, default=False, server_default=false(), nullable=False)
+
     # Timestamps
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     last_played = Column(DateTime(timezone=True))
@@ -246,6 +249,19 @@ class Session(Base):
 
     # Relationships
     player = relationship("Player", back_populates="sessions")
+
+
+class MineClaim(Base):
+    """A registered claim on the Lost Dutchman: the hall of fame."""
+    __tablename__ = "mine_claims"
+
+    id = Column(Integer, primary_key=True)
+    # The entry outlives the character, so the name is kept here too
+    character_id = Column(
+        Integer, ForeignKey("characters.id", ondelete="SET NULL"), unique=True
+    )
+    character_name = Column(String(32), nullable=False)
+    registered_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class ExploredCell(Base):

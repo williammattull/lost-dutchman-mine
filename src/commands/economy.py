@@ -10,6 +10,7 @@ from src.database.models import Character, ItemDefinition
 from src.server.command_parser import registry, ParsedCommand
 from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter
+from src.game import quest
 from src.game.economy import get_economy_manager
 from src.game.inventory import get_inventory_manager
 
@@ -65,6 +66,15 @@ async def cmd_buy(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         if not character:
             await conn.send(formatter.error("Character not found."))
+            return
+
+        # Miss Wells sells one thing, and only to the right customer
+        if character.current_room_id == quest.GAZETTE_ROOM_ID and (
+            "map" in item_name or "piece" in item_name
+        ):
+            _, message = await quest.buy_gazette_piece(session, character)
+            await session.commit()
+            await conn.send(message)
             return
 
         # Check if there's a shop in this room
@@ -167,6 +177,14 @@ async def cmd_list(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         if not character:
             await conn.send(formatter.error("Character not found."))
+            return
+
+        if character.current_room_id == quest.GAZETTE_ROOM_ID:
+            pieces = await quest.get_pieces(session, character.id)
+            await conn.send("")
+            await conn.send("Miss Wells looks up from her desk.")
+            for line in quest.describe_gazette(pieces):
+                await conn.send(line)
             return
 
         # Check if there's a shop in this room

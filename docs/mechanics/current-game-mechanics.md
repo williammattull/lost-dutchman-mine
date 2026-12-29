@@ -22,9 +22,10 @@ Sources: `src/`, `scripts/init_db.sql` (seed data), `PROJECT_PLAN.md`. Numbers w
 12. [Activities](#12-activities)
 13. [Combat](#13-combat)
 14. [Bounty System](#14-bounty-system)
-15. [Not Implemented](#15-not-implemented)
-16. [Known Bugs and Inconsistencies](#16-known-bugs-and-inconsistencies)
-17. [Improvement Opportunities](#17-improvement-opportunities)
+15. [The Lost Dutchman](#15-the-lost-dutchman)
+16. [Not Implemented](#16-not-implemented)
+17. [Known Bugs and Inconsistencies](#17-known-bugs-and-inconsistencies)
+18. [Improvement Opportunities](#18-improvement-opportunities)
 
 ---
 
@@ -43,7 +44,7 @@ Sources: `src/`, `scripts/init_db.sql` (seed data), `PROJECT_PLAN.md`. Numbers w
 | Bounties | Posters, capture on kill and payout implemented (in memory only) |
 | Burros | Not implemented |
 | Poker (Dapper Dan) | Not implemented |
-| Map pieces, Lost Dutchman victory, claiming | Not implemented |
+| Map pieces, claiming the Lost Dutchman, victory, hall of fame | Implemented |
 | Multiplayer (chat, trade, leaderboards) | Only global `say`/`shout`/`who` |
 
 `PROJECT_PLAN.md` only checks off Phase 4. It is out of date: much of Phases 3, 5 and 6 is built.
@@ -197,6 +198,7 @@ Warnings fire when a stat crosses 50, 25 or 10 (for fatigue, the inverted value 
 | Hunger / thirst | Raised to at least 50 (never lowered) |
 | Fatigue | Capped at 50 (never raised) |
 | Status effects, active combat | Cleared |
+| Unregistered stake at the Lost Dutchman | Lost |
 
 A respawned player starts weak and can recover by resting (see [Resting](#resting)), buying bandages or seeing the doctor. Banking gold before a risky trip is now worth doing.
 
@@ -303,7 +305,7 @@ All town rooms have separate day and night descriptions.
 7. **1 Lost Dutchman Mine**, on a mountain in the northern quarter (y < 12). If no mountain cell exists there, it is silently not placed.
 8. **10 landmarks** drawn from a list of 15.
 9. **2-4 oases** in the south half, away from the river.
-10. As few peaks as possible are lowered so that **every cave and mine can be reached** on foot. Saved worlds are repaired the same way at startup.
+10. As few peaks as possible are lowered so that **every cave, mine and landmark can be reached** on foot. Saved worlds are repaired the same way at startup.
 
 Water: only the single river and the oases. There are no wells.
 
@@ -334,6 +336,7 @@ Water: only the single river and the oases. There are no wells.
 | Combat | `attack` (`kill`, `k`, `fight`), `flee` (`run`) |
 | Bounty and health | `wanted`, `bounty`, `effects`, `cure` |
 | Resting | `rest` (`sleep`), `camp` |
+| Lost Dutchman | `search`, `read map`, `claim`, `fame` |
 | Social | `say` (`'`, `"`), `shout`: both reach **all players**, not just the room |
 | System | `quit` (`q`) |
 
@@ -384,7 +387,7 @@ Water (+25, free, never stocked), Sarsaparilla $0.50 (+20), Coffee $0.25 (+15), 
 
 **Ore**: see the assay table in section 12.
 
-**Misc**: Tobacco, Playing Cards, Lucky Horseshoe, Newspaper, Mining Claim Deed ($25), Wanted Poster, Stolen Goods ($8, dropped by Bandits, sold to Henderson). None have effects. Four map pieces (NE/NW/SE/SW) exist as items with no source.
+**Misc**: Tobacco, Playing Cards, Lucky Horseshoe, Newspaper, Mining Claim Deed ($25), Wanted Poster, Stolen Goods ($8, dropped by Bandits, sold to Henderson). None have effects. The four map pieces are covered in [section 15](#15-the-lost-dutchman).
 
 ### Canteen and water
 
@@ -594,20 +597,50 @@ When health reaches 0 in a fight (from an attack round or a failed flee), combat
 - Danger level: 50% Low ($10-25), 35% Dangerous ($25-50), 15% Extremely Dangerous ($50-100).
 - `wanted` at the Sheriff's Office shows the posters.
 - Criminals can also **spawn as random encounters** while travelling: desert 3%, mountain 5%, road 8%, cave 4%, other 2%, x1.5 at night. They fight like a Bandit with stronger stats: HP 45 / 60 / 75 and max damage 20 / 25 / 30 by danger level.
-- `bounty` shows captured criminals and, at the Sheriff's Office, `bounty collect` pays them out. After each payout there is a 50% chance a new criminal is generated if fewer than 5 are active. There is **no timed respawn**, so the board can empty for good.
+- `bounty` shows captured criminals and, at the Sheriff's Office, `bounty collect` pays them out. After each payout there is a 50% chance a new criminal is generated if fewer than 5 are active. A new criminal also appears whenever the last one is captured, so the board never empties.
 
 **Capture**: killing an enemy spawned from a wanted poster marks that criminal captured by you. Killing one of the random "wanted" Bandits or Claim Jumpers (20% of those encounters) records a new, already-captured outlaw with the displayed bounty. If another player already captured the same criminal, nothing is recorded. Collect at the Sheriff's Office (room 7) with `bounty collect`.
 
 ---
 
-## 15. Not Implemented
+## 15. The Lost Dutchman
+
+(`src/game/quest.py`, `src/commands/quest.py`.)
+
+### Map pieces
+Each piece is given only to a character who doesn't already carry it. Pieces always fit in the pack and can be dropped for another player.
+
+| Piece | Source |
+|---|---|
+| SW | `search` at a named landmark: 25% per try, +5 fatigue |
+| SE | `mine` in a cave: 10% per swing |
+| NE | Comes with the bounty on any outlaw from a wanted poster |
+| NW | Miss Wells at the Gazette (room 8) sells it for $50 once you carry the other three |
+
+`list` at the Gazette gives rumors about the pieces you're missing.
+
+### Clues
+`read map` shows one clue per piece, worked out from the mine's real position: a 10-wide band across (SW), a 4-tall band down (SE), the direction from the nearest landmark (NE) and which sides are open (NW). With all four, `read map` and `wildmap` give the exact spot. The mine can be found and dug without the map.
+
+### Claiming and victory
+(`src/game/claim.py`.)
+1. Buy a Mining Claim Deed ($25) at the Assay Office.
+2. `claim` at the mine, carrying the deed and all four map pieces, to stake it.
+3. `claim` at the Assay Office to register it. This uses up the deed and wins the game.
+
+Dying before registering loses the stake, but not the map or the deed. Every character can win once and keeps playing afterwards. The win is announced to everyone online, `who` shows a title, and `fame` lists the first 20 winners with the first marked as the discoverer. Claims are saved in `mine_claims`.
+
+### World seed
+A new world uses `WILDERNESS_SEED`, or a random seed if it isn't set. Existing worlds are loaded from the database and never change.
+
+---
+
+## 16. Not Implemented
 
 | Feature | Status |
 |---|---|
 | **Burros** (max 3, extra storage, care) | No code or data. Only dialogue text. |
 | **Poker / Dapper Dan** | Playing Cards item and the Saloon room only |
-| **Map pieces** | Items exist (IDs 60-63) with no way to find, combine or read them |
-| **Lost Dutchman victory / claiming** | The mine location exists. There is no claim command, deed use or win condition |
 | **Cave and mine interiors** | Entrance cells only |
 | **Cooking** | None |
 | **Weapon and other tool durability** | None. Only the Gold Pan and Pickaxe wear out |
@@ -618,7 +651,7 @@ When health reaches 0 in a fight (from an attack round or a failed flee), combat
 
 ---
 
-## 16. Known Bugs and Inconsistencies
+## 17. Known Bugs and Inconsistencies
 
 ### Fixed in the `fix/id-mismatches-and-core-bugs` branch
 - Hard-coded item and room IDs now match `scripts/init_db.sql` (revolver 20, ammo 25, Assay Office room 5, Sheriff room 7, Doctor room 9, Antivenom 81, Snake Meat 36). `tests/test_seed_data_ids.py` fails if they drift again.
@@ -644,7 +677,7 @@ Re-run `scripts/init_db.sql` on an existing database to add item 76.
 
 ---
 
-## 17. Improvement Opportunities
+## 18. Improvement Opportunities
 
 A starting list for the gameplay discussion. Each is grounded in the gaps above.
 
@@ -665,7 +698,7 @@ A starting list for the gameplay discussion. Each is grounded in the gaps above.
 10. ~~Add assay price variation.~~ Done. Assay purity or fees, and more uses for surplus gold (bank interest, upgrades), are still open.
 
 **Exploration and goals**
-11. Build the map-piece, mine-claim and victory chain (the intended end game).
+11. ~~Build the map-piece, mine-claim and victory chain.~~ Done (see [The Lost Dutchman](#15-the-lost-dutchman)). Mine interiors are still open.
 12. Give compass, lantern, rope and shovel real jobs. Right now they are decorations.
 13. Add cave and mine interiors.
 14. Use weather and night for gameplay: travel penalties, storm shelter, and so on.

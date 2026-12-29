@@ -130,7 +130,7 @@ class WildernessMap:
         return steps
 
     def open_paths_to_sites(self) -> List[Tuple[int, int]]:
-        """Make every cave and mine reachable from the entry point.
+        """Make every cave, mine and landmark reachable from the entry point.
 
         Lowers as few impassable mountains as possible to just under the
         impassable height. Returns the cells that were opened.
@@ -139,6 +139,7 @@ class WildernessMap:
         sites = self.caves + self.mines
         if self.lost_dutchman_location:
             sites = [self.lost_dutchman_location] + sites
+        sites += [position for position, cell in self.cells.items() if cell.has_landmark]
 
         for site in sites:
             for cell in self._cheapest_path(site):
@@ -261,7 +262,7 @@ class MapGenerator:
         # Step 9: Add oases
         self._place_oases(wilderness)
 
-        # Step 10: Make sure peaks don't wall off any cave or mine
+        # Step 10: Make sure peaks don't wall off any cave, mine or landmark
         opened = wilderness.open_paths_to_sites()
         if opened:
             logger.info(f"Opened {len(opened)} mountain cells to reach every site")

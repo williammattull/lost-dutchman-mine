@@ -21,6 +21,7 @@ class WantedCriminal:
     danger_level: int  # 1-3
     is_captured: bool = False
     captured_by: Optional[int] = None  # character_id
+    has_poster: bool = True  # False for random outlaws never on the board
 
 
 # Criminal name components for generation
@@ -168,6 +169,10 @@ class BountySystem:
 
         logger.info(f"Criminal {criminal.name} captured by character {character_id}")
 
+        # Never leave the board empty: other players need an outlaw to hunt
+        if not self.get_wanted_list():
+            self.generate_criminal()
+
         return criminal
 
     def record_kill(
@@ -198,6 +203,7 @@ class BountySystem:
             danger_level=danger_level,
             is_captured=True,
             captured_by=character_id,
+            has_poster=False,
         )
         self.criminals[self.next_id] = criminal
         self.captured_bounties.setdefault(character_id, []).append(criminal.id)

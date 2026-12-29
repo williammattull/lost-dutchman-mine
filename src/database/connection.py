@@ -19,6 +19,9 @@ UPGRADES = [
     # Players may carry two of the same item in the same condition
     "ALTER TABLE character_inventory DROP CONSTRAINT IF EXISTS "
     "character_inventory_character_id_item_definition_id_conditi_key",
+    # Staking the Lost Dutchman
+    "ALTER TABLE characters ADD COLUMN IF NOT EXISTS "
+    "claim_staked BOOLEAN NOT NULL DEFAULT FALSE",
     # Dropped canteens keep their water
     "ALTER TABLE room_items ADD COLUMN IF NOT EXISTS water INTEGER",
     "ALTER TABLE room_items ADD COLUMN IF NOT EXISTS "

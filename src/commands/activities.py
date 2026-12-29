@@ -15,6 +15,7 @@ from src.game.room import get_room_manager
 from src.game.wilderness import get_wilderness_manager
 from src.game.time_system import get_game_time
 from src.game.death import apply_death
+from src.game import quest
 from src.activities.panning import get_panning_system
 from src.activities.mining import get_mining_system
 from src.activities.fishing import get_fishing_system
@@ -152,6 +153,10 @@ async def cmd_mine(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         death = apply_death(character) if character.health <= 0 else None
 
+        piece = None
+        if terrain == "cave" and not death and quest.roll(quest.CAVE_CHANCE):
+            piece = await quest.give_piece(session, character.id, quest.PIECE_SE)
+
         await session.commit()
 
         # Display hazard if occurred
@@ -173,6 +178,11 @@ async def cmd_mine(conn: ClientConnection, cmd: ParsedCommand) -> None:
             await conn.send(formatter.color(result.message, Colors.YELLOW))
         else:
             await conn.send(result.message)
+
+        if piece:
+            await conn.send(formatter.color(
+                f"Something flutters out of a crack in the rock. {piece}", Colors.YELLOW
+            ))
 
         # Show fatigue warning if high
         if character.fatigue >= 75:

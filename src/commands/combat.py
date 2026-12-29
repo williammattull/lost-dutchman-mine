@@ -13,6 +13,7 @@ from src.game.combat import get_combat_system, EnemyType
 from src.game.status_effects import get_status_system, StatusEffectType
 from src.game.bounty import get_bounty_system
 from src.game.death import apply_death
+from src.game import quest
 
 logger = logging.getLogger(__name__)
 
@@ -414,11 +415,20 @@ async def cmd_bounty(conn: ClientConnection, cmd: ParsedCommand) -> None:
                         collected += amount
 
                 character.money += collected
+                piece = None
+                if any(criminal.has_poster for criminal in captured):
+                    piece = await quest.give_piece(session, character.id, quest.PIECE_NE)
                 await session.commit()
 
                 await conn.send("")
                 await conn.send(formatter.color(f"Bounty collected: ${collected}!", Colors.GREEN))
                 await conn.send(f"Your money: ${character.money}")
+                if piece:
+                    await conn.send("")
+                    await conn.send(formatter.color(
+                        f"\"This was in the outlaw's coat,\" says the Sheriff. {piece}",
+                        Colors.YELLOW,
+                    ))
             else:
                 await conn.send("")
                 await conn.send("Type 'bounty collect' to collect your reward.")

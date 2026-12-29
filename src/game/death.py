@@ -6,6 +6,7 @@ Combat defeat, starvation, dehydration, poison and mining cave-ins all use
 - The player loses a share of the gold they are carrying. Banked gold is safe.
 - They wake up at Doc Morrison's office with low health.
 - Status effects and any active combat are cleared.
+- A stake at the Lost Dutchman that isn't registered yet is lost.
 - Items and equipment are kept.
 """
 
@@ -35,12 +36,20 @@ class DeathResult:
     """What happened to a player who died."""
     gold_lost: Decimal
     respawn_room_id: int
+    stake_lost: bool = False
 
     def summary(self) -> str:
         """Player-facing description of the cost of dying."""
         if self.gold_lost > 0:
-            return f"You wake up at Doc Morrison's office, ${self.gold_lost} poorer."
-        return "You wake up at Doc Morrison's office. You had no gold to lose."
+            text = f"You wake up at Doc Morrison's office, ${self.gold_lost} poorer."
+        else:
+            text = "You wake up at Doc Morrison's office. You had no gold to lose."
+        if self.stake_lost:
+            text += (
+                "\nYour stake at the Lost Dutchman is lost! "
+                "You'll have to go back and CLAIM it again."
+            )
+        return text
 
 
 def calculate_gold_loss(money) -> Decimal:
@@ -72,7 +81,14 @@ def apply_death(
     character.fatigue = min(character.fatigue, RESPAWN_MAX_FATIGUE)
     character.current_room_id = status_system.DOCTOR_ROOM_ID
 
+    stake_lost = bool(getattr(character, "claim_staked", False))
+    character.claim_staked = False
+
     status_system.clear_effects(character.id)
     combat_system.end_combat(character.id)
 
-    return DeathResult(gold_lost=gold_lost, respawn_room_id=character.current_room_id)
+    return DeathResult(
+        gold_lost=gold_lost,
+        respawn_room_id=character.current_room_id,
+        stake_lost=stake_lost,
+    )
