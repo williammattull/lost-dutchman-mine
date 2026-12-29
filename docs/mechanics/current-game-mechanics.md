@@ -44,8 +44,7 @@ Sources: `src/`, `scripts/init_db.sql` (seed data), `PROJECT_PLAN.md`. Numbers w
 | Bounties | Posters, capture on kill and payout implemented (in memory only) |
 | Burros | Not implemented |
 | Poker (Dapper Dan) | Not implemented |
-| Map pieces and clues | Implemented |
-| Lost Dutchman victory, claiming | Not implemented |
+| Map pieces, claiming the Lost Dutchman, victory, hall of fame | Implemented |
 | Multiplayer (chat, trade, leaderboards) | Only global `say`/`shout`/`who` |
 
 `PROJECT_PLAN.md` only checks off Phase 4. It is out of date: much of Phases 3, 5 and 6 is built.
@@ -199,6 +198,7 @@ Warnings fire when a stat crosses 50, 25 or 10 (for fatigue, the inverted value 
 | Hunger / thirst | Raised to at least 50 (never lowered) |
 | Fatigue | Capped at 50 (never raised) |
 | Status effects, active combat | Cleared |
+| Unregistered stake at the Lost Dutchman | Lost |
 
 A respawned player starts weak and can recover by resting (see [Resting](#resting)), buying bandages or seeing the doctor. Banking gold before a risky trip is now worth doing.
 
@@ -336,6 +336,7 @@ Water: only the single river and the oases. There are no wells.
 | Combat | `attack` (`kill`, `k`, `fight`), `flee` (`run`) |
 | Bounty and health | `wanted`, `bounty`, `effects`, `cure` |
 | Resting | `rest` (`sleep`), `camp` |
+| Lost Dutchman | `search`, `read map`, `claim`, `fame` |
 | Social | `say` (`'`, `"`), `shout`: both reach **all players**, not just the room |
 | System | `quit` (`q`) |
 
@@ -621,6 +622,14 @@ Each piece is given only to a character who doesn't already carry it. Pieces alw
 ### Clues
 `read map` shows one clue per piece, worked out from the mine's real position: a 10-wide band across (SW), a 4-tall band down (SE), the direction from the nearest landmark (NE) and which sides are open (NW). With all four, `read map` and `wildmap` give the exact spot. The mine can be found and dug without the map.
 
+### Claiming and victory
+(`src/game/claim.py`.)
+1. Buy a Mining Claim Deed ($25) at the Assay Office.
+2. `claim` at the mine, carrying the deed and all four map pieces, to stake it.
+3. `claim` at the Assay Office to register it. This uses up the deed and wins the game.
+
+Dying before registering loses the stake, but not the map or the deed. Every character can win once and keeps playing afterwards. The win is announced to everyone online, `who` shows a title, and `fame` lists the first 20 winners with the first marked as the discoverer. Claims are saved in `mine_claims`.
+
 ### World seed
 A new world uses `WILDERNESS_SEED`, or a random seed if it isn't set. Existing worlds are loaded from the database and never change.
 
@@ -632,7 +641,6 @@ A new world uses `WILDERNESS_SEED`, or a random seed if it isn't set. Existing w
 |---|---|
 | **Burros** (max 3, extra storage, care) | No code or data. Only dialogue text. |
 | **Poker / Dapper Dan** | Playing Cards item and the Saloon room only |
-| **Lost Dutchman victory / claiming** | The mine location exists. There is no claim command, deed use or win condition |
 | **Cave and mine interiors** | Entrance cells only |
 | **Cooking** | None |
 | **Weapon and other tool durability** | None. Only the Gold Pan and Pickaxe wear out |
@@ -690,7 +698,7 @@ A starting list for the gameplay discussion. Each is grounded in the gaps above.
 10. ~~Add assay price variation.~~ Done. Assay purity or fees, and more uses for surplus gold (bank interest, upgrades), are still open.
 
 **Exploration and goals**
-11. Build the map-piece, mine-claim and victory chain (the intended end game).
+11. ~~Build the map-piece, mine-claim and victory chain.~~ Done (see [The Lost Dutchman](#15-the-lost-dutchman)). Mine interiors are still open.
 12. Give compass, lantern, rope and shovel real jobs. Right now they are decorations.
 13. Add cave and mine interiors.
 14. Use weather and night for gameplay: travel penalties, storm shelter, and so on.

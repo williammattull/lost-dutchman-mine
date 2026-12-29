@@ -12,10 +12,10 @@ from pathlib import Path
 
 import asyncpg
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from src.database.connection import Database
-from src.database.models import Character, CharacterInventory, Player, RoomNpc
+from src.database.models import Character, CharacterInventory, MineClaim, Player, RoomNpc
 from src.game.economy import EconomyManager
 from src.game.inventory import InventoryManager
 
@@ -115,6 +115,24 @@ async def test_non_stackable_items_need_a_slot_each(db):
         success, message = await InventoryManager().add_item(session, character.id, 71, 21)
 
     assert not success and "full" in message
+
+
+async def test_startup_adds_claiming_to_an_old_database(url):
+    await run_sql(url, "DROP TABLE mine_claims; ALTER TABLE characters DROP COLUMN claim_staked")
+    database = Database(url)
+    try:
+        await database.init()
+        async with database.session() as session:
+            character = await add_character(session)
+            await session.refresh(character)
+            assert character.claim_staked is False
+            session.add(MineClaim(character_id=character.id, character_name="Alice"))
+            await session.flush()
+            # The hall of fame outlives the character
+            await session.execute(delete(Character))
+            assert await session.scalar(select(MineClaim.character_name)) == "Alice"
+    finally:
+        await database.close()
 
 
 async def test_startup_lifts_the_old_one_of_each_rule(url):

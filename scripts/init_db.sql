@@ -29,11 +29,25 @@ CREATE TABLE IF NOT EXISTS characters (
     -- Location
     current_room_id INTEGER DEFAULT 1,
 
+    -- Staked the Lost Dutchman Mine but not registered it in town yet
+    claim_staked BOOLEAN NOT NULL DEFAULT FALSE,
+
     -- Timestamps
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     last_played TIMESTAMP WITH TIME ZONE,
 
     UNIQUE(player_id)
+);
+
+-- Upgrade existing databases. The game server also does this at startup.
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS claim_staked BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Registered claims on the Lost Dutchman Mine: the hall of fame
+CREATE TABLE IF NOT EXISTS mine_claims (
+    id SERIAL PRIMARY KEY,
+    character_id INTEGER UNIQUE REFERENCES characters(id) ON DELETE SET NULL,
+    character_name VARCHAR(32) NOT NULL,
+    registered_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Rooms table

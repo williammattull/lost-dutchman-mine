@@ -10,6 +10,7 @@ from src.database.models import Character, Room, RoomExit
 from src.server.command_parser import registry, ParsedCommand
 from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter, Colors
+from src.game.claim import get_titles
 from src.game.inventory import get_inventory_manager
 from src.game.room import get_room_manager
 from src.game.time_system import get_game_time
@@ -406,6 +407,8 @@ async def cmd_help(conn: ClientConnection, cmd: ParsedCommand) -> None:
     await conn.send("  list (at the Gazette)            - Hear rumors about the lost map")
     await conn.send("  search                           - Search a wilderness landmark")
     await conn.send("  read map                         - Study your map pieces")
+    await conn.send("  claim                            - Stake the mine, then register it in town")
+    await conn.send("  fame                             - See who has claimed the mine")
     await conn.send("")
     await conn.send("Activities:")
     await conn.send("  pan                              - Pan for gold (at river)")
@@ -457,6 +460,8 @@ async def cmd_who(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
     manager = get_connection_manager()
     playing = manager.get_playing_connections()
+    async with get_database().session() as session:
+        titles = await get_titles(session, [other.character_id for other in playing])
 
     await conn.send("")
     await conn.send(f"=== Online Players ({len(playing)}) ===")
@@ -467,7 +472,8 @@ async def cmd_who(conn: ClientConnection, cmd: ParsedCommand) -> None:
     else:
         for player_conn in playing:
             name = player_conn.username or "Unknown"
-            await conn.send(f"  {name}")
+            title = titles.get(player_conn.character_id)
+            await conn.send(f"  {name}, {title}" if title else f"  {name}")
 
     await conn.send("")
 
