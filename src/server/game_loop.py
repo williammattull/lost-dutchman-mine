@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 from typing import Optional
 
 from sqlalchemy import select
@@ -26,6 +27,7 @@ import src.commands.wilderness  # noqa: F401
 import src.commands.activities  # noqa: F401
 import src.commands.combat  # noqa: F401
 import src.commands.rest  # noqa: F401
+import src.commands.quest  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
@@ -193,6 +195,20 @@ async def survival_tick_loop() -> None:
             logger.error(f"Error in survival tick: {e}")
 
 
+def get_wilderness_seed() -> Optional[int]:
+    """Seed for a new world from WILDERNESS_SEED, or None for a random one.
+
+    Only used when the database has no wilderness yet.
+    """
+    value = os.getenv("WILDERNESS_SEED", "").strip()
+    if not value:
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        raise ValueError(f"WILDERNESS_SEED must be a whole number, not {value!r}") from None
+
+
 async def start_server(host: str, port: int) -> asyncio.Server:
     """Start the game server.
 
@@ -227,7 +243,7 @@ async def start_server(host: str, port: int) -> asyncio.Server:
     # Initialize wilderness map
     wilderness = get_wilderness_manager()
     async with db.session() as session:
-        wilderness_map = await wilderness.initialize(session, seed=42)
+        wilderness_map = await wilderness.initialize(session, seed=get_wilderness_seed())
         logger.info(f"Wilderness initialized: {wilderness_map.width}x{wilderness_map.height}")
         if wilderness_map.lost_dutchman_location:
             logger.info(f"Lost Dutchman Mine at: {wilderness_map.lost_dutchman_location}")

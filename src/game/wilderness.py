@@ -200,7 +200,7 @@ class WildernessManager:
         session: AsyncSession,
         wilderness: WildernessMap,
     ) -> None:
-        """Repair a saved map whose caves or mines are walled off by peaks.
+        """Repair a saved map whose caves, mines or landmarks are walled off by peaks.
 
         Only adds exits, so rooms and players' explored cells are kept.
         """

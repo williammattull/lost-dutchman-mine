@@ -625,6 +625,10 @@ async def cmd_use(conn: ClientConnection, cmd: ParsedCommand) -> None:
             await conn.send(f"Use 'eat {target_item.name}' to consume this.")
             return
 
+        elif target_item.category == ItemCategory.MAP:
+            await conn.send("Use 'read map' to study it.")
+            return
+
         elif target_item.category == ItemCategory.DRINK:
             await conn.send(f"Use 'drink {target_item.name}' to consume this.")
             return

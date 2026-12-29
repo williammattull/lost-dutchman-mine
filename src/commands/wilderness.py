@@ -8,6 +8,7 @@ from src.database.models import Character, Room
 from src.server.command_parser import registry, ParsedCommand
 from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter, Colors
+from src.game import quest
 from src.game.room import get_room_manager
 from src.game.wilderness import get_wilderness_manager
 from src.world_gen.map_generator import TerrainType
@@ -208,11 +209,18 @@ async def cmd_wildmap(conn: ClientConnection, cmd: ParsedCommand) -> None:
             await conn.send("The wilderness has not been generated yet.")
             return
 
+        # The finished map marks the mine, explored or not
+        mine = None
+        if await quest.has_full_map(session, conn.character_id):
+            mine = wilderness_map.lost_dutchman_location
+
         for y in range(min_y, max_y + 1):
             row = ""
             for x in range(min_x, max_x + 1):
                 if current_coords and (x, y) == current_coords:
                     row += formatter.color("@", Colors.RED)
+                elif (x, y) == mine:
+                    row += formatter.color("X", Colors.RED)
                 elif (x, y) in explored:
                     cell = wilderness_map.get_cell(x, y)
                     if cell:
@@ -229,6 +237,9 @@ async def cmd_wildmap(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send("Legend: @ = You  . = Desert  ^ = Mountain  ~ = River")
         await conn.send("        # = Road  O = Cave   M = Mine     * = Oasis")
         await conn.send("")
+        if mine:
+            await conn.send(quest.describe_mine_position(wilderness_map, current_coords))
+            await conn.send("")
         await conn.send(f"Explored: {stats['explored']}/{stats['total']} cells "
                        f"({100 * stats['explored'] // stats['total'] if stats['total'] else 0}%)")
         await conn.send(f"Landmarks discovered: {stats['landmarks']}")
