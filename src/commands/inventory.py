@@ -177,6 +177,8 @@ async def cmd_drop(conn: ClientConnection, cmd: ParsedCommand) -> None:
                 item_def.id,
                 1,
                 target_item.condition,
+                water=target_item.water,
+                water_tainted=target_item.water_tainted,
             )
 
         await session.commit()

@@ -160,7 +160,7 @@ class MiningSystem:
             .where(CharacterInventory.character_id == character_id)
             .where(CharacterInventory.item_definition_id == self.LANTERN_ID)
         )
-        return result.scalar_one_or_none() is not None
+        return result.scalars().first() is not None
 
     async def mine_ore(
         self,

@@ -5,12 +5,25 @@ import logging
 from typing import Optional, AsyncGenerator
 from contextlib import asynccontextmanager
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 from .models import Base
 
 logger = logging.getLogger(__name__)
+
+# Changes create_all can't make to an existing database. Each must be safe to
+# run at every startup, and is also in scripts/init_db.sql.
+UPGRADES = [
+    # Players may carry two of the same item in the same condition
+    "ALTER TABLE character_inventory DROP CONSTRAINT IF EXISTS "
+    "character_inventory_character_id_item_definition_id_conditi_key",
+    # Dropped canteens keep their water
+    "ALTER TABLE room_items ADD COLUMN IF NOT EXISTS water INTEGER",
+    "ALTER TABLE room_items ADD COLUMN IF NOT EXISTS "
+    "water_tainted BOOLEAN NOT NULL DEFAULT FALSE",
+]
 
 # Global database instance
 _database: Optional["Database"] = None
@@ -47,6 +60,9 @@ class Database:
         """Initialize database tables."""
         async with self._engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+            if conn.dialect.name == "postgresql":
+                for statement in UPGRADES:
+                    await conn.execute(text(statement))
         logger.info("Database tables initialized")
 
     async def close(self) -> None:

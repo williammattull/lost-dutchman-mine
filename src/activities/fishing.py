@@ -108,7 +108,7 @@ class FishingSystem:
             .where(CharacterInventory.character_id == character.id)
             .where(CharacterInventory.item_definition_id == self.FISHING_POLE_ID)
         )
-        pole = result.scalar_one_or_none()
+        pole = result.scalars().first()
 
         if not pole:
             return False, "You need a fishing pole to fish. Buy one at the Mercantile."

@@ -81,9 +81,9 @@ Every **30 real seconds** the server:
 
 ### Account rules (`src/server/auth.py`)
 - Username: 3-20 characters, starts with a letter, then letters, digits or `_`. Stored lowercase.
-- Password: 6 or more characters, bcrypt hashed. No lockout and no rate limiting.
+- Password: 6 to 72 characters, bcrypt hashed. No lockout and no rate limiting.
 - Character name: 2-20 characters, letters, apostrophes and spaces. Names are not unique.
-- One character per account.
+- One character per account. Logging in again disconnects the earlier connection.
 
 ### Starting character
 | Field | Value |
@@ -303,10 +303,11 @@ All town rooms have separate day and night descriptions.
 7. **1 Lost Dutchman Mine**, on a mountain in the northern quarter (y < 12). If no mountain cell exists there, it is silently not placed.
 8. **10 landmarks** drawn from a list of 15.
 9. **2-4 oases** in the south half, away from the river.
+10. As few peaks as possible are lowered so that **every cave and mine can be reached** on foot. Saved worlds are repaired the same way at startup.
 
 Water: only the single river and the oases. There are no wells.
 
-**Caveat**: after a server restart, the map is reloaded from the database. Elevation resets to 0 and the landmark data is reduced to room names. The seed, river path and road path are not restored.
+**Caveat**: after a server restart, the map is reloaded from the database. Landmarks, the Lost Dutchman and impassable peaks are restored. Elevation is only approximate for other mountains and 0 elsewhere. The seed, river path and road path are not restored.
 
 ### Fog of war
 - A cell is marked explored when the player **enters** it. Neighbouring cells are not revealed.
@@ -339,7 +340,7 @@ Water: only the single river and the oases. There are no wells.
 Notes:
 - `eq` (equipment) and `sc` (score) are aliased but have no handler.
 - `buy` and `sell` take a quantity of 1-99: `buy jerky 5`, `buy 5 jerky`, `sell raw fish 3`, or `sell raw fish all`. With no quantity they trade one. You cannot sell more than you hold.
-- `drop` drops one unit.
+- `drop` drops one unit. `look` lists items on the ground, and a dropped canteen keeps its water.
 - Commands are blocked during combat: `go` requires you to `attack` or `flee` first.
 
 ---
@@ -347,7 +348,7 @@ Notes:
 ## 10. Inventory and Items
 
 ### Capacity
-- **50 lb** and **20 stacks**, fixed for every character.
+- **50 lb** and **20 stacks**, fixed for every character. Items that don't stack (tools, weapons, canteens) take a slot each.
 - The Saddlebag adds nothing. There are no burros.
 - The weight check applies even when stacking.
 - Item condition (0-100) only affects sell price. Nothing wears items down.
@@ -434,7 +435,7 @@ New and existing canteens start **full**.
 - **Ore is worth more at the Assay Office**: it pays the full current market price (section 12), while Henderson pays 50% of the base price.
 
 ### Bank (Bank of Goldfield, room 6)
-`deposit <amount>`, `withdraw <amount>`, `balance`. There is no interest.
+`deposit <amount>`, `withdraw <amount>`, `balance`. Amounts must be whole cents. There is no interest.
 **[STUB]** A 5% / 30 game-day storage fee function exists but is never called.
 
 ---
@@ -566,6 +567,7 @@ Turn based. Each `attack` is one round: the player attacks, and if the enemy sur
 |---|---|---|
 | Fists | 5 | 70% |
 | Pickaxe equipped | 5 | 70% |
+| Hunting Knife equipped (new characters start with it equipped) | 10 | 70% |
 | Revolver equipped, with ammo | 15 | 85% |
 
 - Damage = base + random(-2..+5), minimum 1.
@@ -634,7 +636,6 @@ Re-run `scripts/init_db.sql` on an existing database to add item 76.
 - `map` draws the wrong town layout.
 - `eq` and `sc` aliases have no handler.
 - `can_perform_action` and the generic activity-fatigue helpers in `survival.py` have no callers. Fatigue gating is done inside each activity module instead.
-- `add_item`, `sell_ore` and combat loot use `scalar_one_or_none`, which would crash if a player holds two rows of the same item with different conditions.
 - On a status-effect upgrade, the stat penalties keep the old severity's values.
 - `say` and `shout` are broadcast to everyone, not the room.
 - Oasis panning is blocked (river only), so the oasis terrain-bonus code is dead.

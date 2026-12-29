@@ -45,6 +45,18 @@ class Shop:
     buy_rate: Decimal = Decimal("0.5")  # Pay 50% of base price when buying from player
 
 
+def _check_amount(amount: Decimal, available: Decimal) -> Optional[str]:
+    """Why a bank amount is unusable: 'positive', 'funds' or 'cents', or None."""
+    if not amount.is_finite() or amount <= 0:
+        return "positive"
+    if amount > available:
+        return "funds"
+    # Smaller fractions would be rounded in both balances, creating money
+    if amount != amount.quantize(Decimal("0.01")):
+        return "cents"
+    return None
+
+
 class EconomyManager:
     """Manages economic transactions."""
 
@@ -74,8 +86,10 @@ class EconomyManager:
                 RoomNpc.room_id == room_id,
                 NpcDefinition.npc_type == "shopkeeper",
             )
+            .order_by(RoomNpc.id)
         )
-        row = result.one_or_none()
+        # Older databases may hold the same shopkeeper twice
+        row = result.first()
 
         if not row:
             return None
@@ -261,11 +275,13 @@ class EconomyManager:
         Returns:
             Tuple of (success, message)
         """
-        if amount <= 0:
+        problem = _check_amount(amount, character.money)
+        if problem == "positive":
             return False, "You must deposit a positive amount."
-
-        if amount > character.money:
+        if problem == "funds":
             return False, f"You only have ${character.money:.2f} on hand."
+        if problem == "cents":
+            return False, "The bank doesn't deal in fractions of a cent."
 
         character.money -= amount
         character.bank_balance += amount
@@ -289,11 +305,13 @@ class EconomyManager:
         Returns:
             Tuple of (success, message)
         """
-        if amount <= 0:
+        problem = _check_amount(amount, character.bank_balance)
+        if problem == "positive":
             return False, "You must withdraw a positive amount."
-
-        if amount > character.bank_balance:
+        if problem == "funds":
             return False, f"You only have ${character.bank_balance:.2f} in the bank."
+        if problem == "cents":
+            return False, "The bank doesn't deal in fractions of a cent."
 
         character.bank_balance -= amount
         character.money += amount

@@ -1,6 +1,8 @@
 """Basic commands for Lost Dutchman Mine MUD."""
 
 import logging
+from collections import Counter
+
 from sqlalchemy import select
 
 from src.database.connection import get_database
@@ -8,6 +10,7 @@ from src.database.models import Character, Room, RoomExit
 from src.server.command_parser import registry, ParsedCommand
 from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter, Colors
+from src.game.inventory import get_inventory_manager
 from src.game.room import get_room_manager
 from src.game.time_system import get_game_time
 
@@ -54,6 +57,15 @@ async def cmd_look(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send(formatter.color(game_time.get_description(), Colors.DIM))
         await conn.send("")
 
+        # Show items on the ground
+        ground = Counter()
+        for item in await get_inventory_manager().get_room_items(session, room.id):
+            ground[item.name] += item.quantity
+        if ground:
+            names = [f"{name} (x{n})" if n > 1 else name for name, n in ground.items()]
+            await conn.send(f"On the ground: {', '.join(names)}")
+            await conn.send("")
+
         # Show exits
         exit_directions = room.get_exit_directions()
         await conn.send(formatter.exits(exit_directions))
@@ -77,7 +89,7 @@ async def cmd_go(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send("Go where? Specify a direction.")
         return
 
-    direction = cmd.noun.lower()
+    direction = registry.parser.normalize_direction(cmd.noun) or cmd.noun.lower()
 
     db = get_database()
     room_manager = get_room_manager()

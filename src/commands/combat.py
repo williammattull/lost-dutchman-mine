@@ -86,7 +86,7 @@ async def _get_character_weapon(session, character_id: int) -> tuple:
         .where(CharacterInventory.item_definition_id == combat_system.REVOLVER_ID)
         .where(CharacterInventory.is_equipped == True)
     )
-    has_revolver = revolver_query.scalar_one_or_none() is not None
+    has_revolver = revolver_query.scalars().first() is not None
 
     # Check for ammo
     ammo_query = await session.execute(
@@ -95,18 +95,21 @@ async def _get_character_weapon(session, character_id: int) -> tuple:
         .where(CharacterInventory.item_definition_id == combat_system.AMMUNITION_ID)
         .where(CharacterInventory.quantity > 0)
     )
-    ammo_item = ammo_query.scalar_one_or_none()
+    ammo_item = ammo_query.scalars().first()
     has_ammo = ammo_item is not None
 
-    # Check for other equipped weapon (pickaxe)
+    # Check for other equipped weapons (knife, pickaxe) and use the best one
     weapon_query = await session.execute(
         select(CharacterInventory)
         .where(CharacterInventory.character_id == character_id)
         .where(CharacterInventory.is_equipped == True)
-        .where(CharacterInventory.item_definition_id.in_([2]))  # Pickaxe
+        .where(CharacterInventory.item_definition_id.in_(list(combat_system.WEAPON_NAMES)))
     )
-    other_weapon = weapon_query.scalar_one_or_none()
-    weapon_id = other_weapon.item_definition_id if other_weapon else None
+    weapon_id = max(
+        (weapon.item_definition_id for weapon in weapon_query.scalars()),
+        key=combat_system.WEAPON_DAMAGE.get,
+        default=None,
+    )
 
     return has_revolver, has_ammo, weapon_id, ammo_item
 
@@ -203,13 +206,15 @@ async def cmd_attack(conn: ClientConnection, cmd: ParsedCommand) -> None:
         # Handle loot
         if result.loot:
             for loot_item in result.loot:
-                # Add to inventory
+                # Add to an existing stack, or as a new entry if it doesn't stack
                 existing = await session.execute(
                     select(CharacterInventory)
+                    .join(ItemDefinition)
+                    .where(ItemDefinition.is_stackable.is_(True))
                     .where(CharacterInventory.character_id == conn.character_id)
                     .where(CharacterInventory.item_definition_id == loot_item["item_id"])
                 )
-                existing_item = existing.scalar_one_or_none()
+                existing_item = existing.scalars().first()
 
                 if existing_item:
                     existing_item.quantity += loot_item["quantity"]
@@ -479,7 +484,7 @@ async def cmd_cure(conn: ClientConnection, cmd: ParsedCommand) -> None:
             .where(CharacterInventory.item_definition_id == status_system.ANTIVENOM_ID)
             .where(CharacterInventory.quantity > 0)
         )
-        antivenom = antivenom_query.scalar_one_or_none()
+        antivenom = antivenom_query.scalars().first()
 
         # At doctor?
         at_doctor = character.current_room_id == status_system.DOCTOR_ROOM_ID

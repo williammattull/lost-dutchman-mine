@@ -15,6 +15,7 @@ from src.database.models import Room, RoomExit, Character
 from src.game.room import get_room_manager
 from src.database.models import ExploredCell as ExploredCellModel
 from src.world_gen.map_generator import (
+    IMPASSABLE_ELEVATION,
     MapGenerator,
     WildernessMap,
     WildernessCell,
@@ -23,6 +24,15 @@ from src.world_gen.map_generator import (
 
 logger = logging.getLogger(__name__)
 
+
+DIRECTIONS = {(0, -1): "north", (0, 1): "south", (1, 0): "east", (-1, 0): "west"}
+
+# Landmark rooms are saved under the landmark's own name
+LANDMARK_ROOM_NAMES = {
+    *MapGenerator.LANDMARK_NAMES,
+    MapGenerator.OASIS_NAME,
+    MapGenerator.LOST_DUTCHMAN_NAME,
+}
 
 # Terrain descriptions for room generation
 TERRAIN_DESCRIPTIONS = {
@@ -112,6 +122,7 @@ class WildernessManager:
             # Load map parameters from database
             logger.info("Loading existing wilderness map from database")
             self._wilderness_map = await self._load_map_from_db(session)
+            await self._open_blocked_sites(session, self._wilderness_map)
         else:
             # Generate new map
             logger.info(f"Generating new wilderness map with seed {seed}")
@@ -130,6 +141,14 @@ class WildernessManager:
         )
         rooms = result.scalars().all()
 
+        # Elevation isn't stored, but impassable cells were saved without exits
+        result = await session.execute(
+            select(RoomExit.from_room_id)
+            .where(RoomExit.from_room_id >= self.WILDERNESS_ROOM_BASE)
+            .distinct()
+        )
+        rooms_with_exits = set(result.scalars().all())
+
         # Find map dimensions
         max_x = max(r.x_coord for r in rooms if r.x_coord is not None)
         max_y = max(r.y_coord for r in rooms if r.y_coord is not None)
@@ -146,19 +165,87 @@ class WildernessManager:
                     x=room.x_coord,
                     y=room.y_coord,
                     terrain=terrain,
+                    elevation=self._restore_elevation(
+                        room, terrain, room.id in rooms_with_exits
+                    ),
                 )
+                if room.name in LANDMARK_ROOM_NAMES:
+                    cell.has_landmark = True
+                    cell.landmark_name = room.name
                 wilderness.cells[(room.x_coord, room.y_coord)] = cell
 
                 # Track special locations
                 if terrain == TerrainType.CAVE_ENTRANCE:
                     wilderness.caves.append((room.x_coord, room.y_coord))
                 elif terrain == TerrainType.MINE_ENTRANCE:
-                    if "Lost Dutchman" in room.name:
+                    if room.name == MapGenerator.LOST_DUTCHMAN_NAME:
+                        cell.is_lost_dutchman = True
                         wilderness.lost_dutchman_location = (room.x_coord, room.y_coord)
                     else:
                         wilderness.mines.append((room.x_coord, room.y_coord))
 
         return wilderness
+
+    @staticmethod
+    def _restore_elevation(room: Room, terrain: TerrainType, has_exits: bool) -> int:
+        """Approximate a saved mountain's elevation from its exits and name."""
+        if terrain != TerrainType.MOUNTAIN:
+            return 0
+        if not has_exits:
+            return IMPASSABLE_ELEVATION
+        return {"High Mountain Peak": 8, "Mountain Ridge": 6}.get(room.name, 5)
+
+    async def _open_blocked_sites(
+        self,
+        session: AsyncSession,
+        wilderness: WildernessMap,
+    ) -> None:
+        """Repair a saved map whose caves or mines are walled off by peaks.
+
+        Only adds exits, so rooms and players' explored cells are kept.
+        """
+        opened = wilderness.open_paths_to_sites()
+        if not opened:
+            return
+
+        # Opened cells need exits out, and their neighbors need exits in
+        affected = set(opened)
+        for x, y in opened:
+            affected.update(wilderness.get_neighbors(x, y))
+        room_ids = [self._room_id(wilderness, x, y) for x, y in affected]
+
+        result = await session.execute(
+            select(RoomExit.from_room_id, RoomExit.direction)
+            .where(RoomExit.from_room_id.in_(room_ids))
+        )
+        existing = {(row.from_room_id, row.direction) for row in result}
+
+        for x, y in affected:
+            for room_exit in self._build_exits(wilderness, x, y):
+                if (room_exit.from_room_id, room_exit.direction) not in existing:
+                    session.add(room_exit)
+        await session.flush()
+
+        for room_id in room_ids:
+            get_room_manager().invalidate_cache(room_id)
+        logger.info(f"Opened {len(opened)} mountain cells to reach every site")
+
+    def _room_id(self, wilderness: WildernessMap, x: int, y: int) -> int:
+        return self.WILDERNESS_ROOM_BASE + y * wilderness.width + x
+
+    def _build_exits(self, wilderness: WildernessMap, x: int, y: int) -> List[RoomExit]:
+        """Exits from a cell to its passable neighbors (none if impassable)."""
+        if not wilderness.cells[(x, y)].is_passable:
+            return []
+        return [
+            RoomExit(
+                from_room_id=self._room_id(wilderness, x, y),
+                to_room_id=self._room_id(wilderness, nx, ny),
+                direction=DIRECTIONS[(nx - x, ny - y)],
+            )
+            for nx, ny in wilderness.get_steps(x, y)
+            if wilderness.cells[(nx, ny)].is_passable
+        ]
 
     async def _save_map_to_db(
         self,
@@ -223,39 +310,11 @@ class WildernessManager:
         await session.flush()
 
         # Calculate entry point coordinates
-        south_entry_x = wilderness.width // 2
-        south_entry_y = wilderness.height - 1
+        south_entry_x, south_entry_y = wilderness.entry_point
 
         # Create exits between adjacent rooms
-        for (x, y), cell in wilderness.cells.items():
-            if not cell.is_passable:
-                continue
-
-            room_id = self.WILDERNESS_ROOM_BASE + y * wilderness.width + x
-
-            directions = [
-                ("north", 0, -1),
-                ("south", 0, 1),
-                ("east", 1, 0),
-                ("west", -1, 0),
-            ]
-
-            for direction, dx, dy in directions:
-                # Skip north exit from entry point (will be handled separately)
-                if x == south_entry_x and y == south_entry_y and direction == "north":
-                    continue
-
-                nx, ny = x + dx, y + dy
-                neighbor = wilderness.cells.get((nx, ny))
-
-                if neighbor and neighbor.is_passable:
-                    target_id = self.WILDERNESS_ROOM_BASE + ny * wilderness.width + nx
-                    exit = RoomExit(
-                        from_room_id=room_id,
-                        to_room_id=target_id,
-                        direction=direction,
-                    )
-                    session.add(exit)
+        for x, y in wilderness.cells:
+            session.add_all(self._build_exits(wilderness, x, y))
 
         # Add exit from Desert Road (room 10) to wilderness
         wilderness_entry_id = self.WILDERNESS_ROOM_BASE + south_entry_y * wilderness.width + south_entry_x

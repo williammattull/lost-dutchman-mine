@@ -30,7 +30,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"  # this computer only
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U dutchman -d lost_dutchman"]
       interval: 5s
@@ -40,7 +40,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"  # this computer only
     volumes:
       - redisdata:/data
 

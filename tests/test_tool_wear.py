@@ -106,15 +106,27 @@ class TestWearTool:
 
         assert best.condition == 90
 
-    async def test_wear_never_collides_with_a_spare(self, db_session, character):
-        """The inventory is unique per (character, item, condition)."""
+    async def test_wear_can_match_a_spare(self, db_session, character):
+        """Two tools may sit at the same condition."""
         await give(db_session, GOLD_PAN_ID, condition=40)
-        await give(db_session, GOLD_PAN_ID, condition=43)  # wears to 40, which is taken
+        await give(db_session, GOLD_PAN_ID, condition=43)  # wears to 40, like the spare
 
         wear = await wear_tool(db_session, 1, GOLD_PAN_ID)
 
-        assert wear.condition == 39
-        assert await conditions(db_session, GOLD_PAN_ID) == [39, 40]
+        assert wear.condition == 40
+        assert await conditions(db_session, GOLD_PAN_ID) == [40, 40]
+
+    async def test_only_one_of_a_stacked_row_breaks(self, db_session, character):
+        """Older saves can hold two pickaxes in one row."""
+        await give(db_session, PICKAXE_ID, condition=3)
+        tool = await get_best_tool(db_session, 1, PICKAXE_ID)
+        tool.quantity = 2
+
+        wear = await wear_tool(db_session, 1, PICKAXE_ID)
+
+        assert wear.broke
+        tool = await get_best_tool(db_session, 1, PICKAXE_ID)
+        assert (tool.quantity, tool.condition) == (1, 100)
 
 
 class TestWarnings:

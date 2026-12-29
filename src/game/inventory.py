@@ -136,7 +136,9 @@ class Inventory:
                 if inv_item.definition_id == item.definition_id:
                     return True, ""
 
-        if self.slots_used >= self.max_slots:
+        # Non-stackable items take a slot each
+        slots_needed = 1 if item.is_stackable else item.quantity
+        if slots_needed > self.slots_available:
             return False, "Your inventory is full."
 
         return True, ""
@@ -234,6 +236,8 @@ class InventoryManager:
         item_def_id: int,
         quantity: int = 1,
         condition: int = 100,
+        water: Optional[int] = None,
+        water_tainted: bool = False,
     ) -> Tuple[bool, str]:
         """Add an item to character's inventory.
 
@@ -243,6 +247,8 @@ class InventoryManager:
             item_def_id: Item definition ID
             quantity: Number of items
             condition: Item condition (0-100)
+            water: Canteens only: drinks held (None = full)
+            water_tainted: Canteens only: whether the water is tainted
 
         Returns:
             Tuple of (success, message)
@@ -283,24 +289,28 @@ class InventoryManager:
                 select(CharacterInventory).where(
                     CharacterInventory.character_id == character_id,
                     CharacterInventory.item_definition_id == item_def_id,
-                )
+                ).order_by(CharacterInventory.id)
             )
-            existing_item = existing.scalar_one_or_none()
+            existing_item = existing.scalars().first()
 
             if existing_item:
                 existing_item.quantity += quantity
                 await session.flush()
                 return True, f"Added {quantity}x {item_def.name} to your inventory."
 
-        # Add new inventory entry
-        inv_item = CharacterInventory(
-            character_id=character_id,
-            item_definition_id=item_def_id,
-            quantity=quantity,
-            condition=condition,
-            is_equipped=False,
-        )
-        session.add(inv_item)
+        # Add one stack, or one entry per item when they don't stack: each
+        # tool wears and each canteen holds water on its own
+        stacks = [quantity] if item_def.is_stackable else [1] * quantity
+        for stack_quantity in stacks:
+            session.add(CharacterInventory(
+                character_id=character_id,
+                item_definition_id=item_def_id,
+                quantity=stack_quantity,
+                condition=condition,
+                is_equipped=False,
+                water=water,
+                water_tainted=water_tainted,
+            ))
         await session.flush()
 
         return True, f"You pick up {item_def.name}."
@@ -470,6 +480,8 @@ class InventoryManager:
                 quantity=room_item.quantity,
                 condition=room_item.condition,
                 is_stackable=item_def.is_stackable,
+                water=room_item.water,
+                water_tainted=bool(room_item.water_tainted),
             ))
 
         return items
@@ -481,6 +493,8 @@ class InventoryManager:
         item_def_id: int,
         quantity: int = 1,
         condition: int = 100,
+        water: Optional[int] = None,
+        water_tainted: bool = False,
     ) -> None:
         """Drop an item onto the ground in a room.
 
@@ -490,12 +504,16 @@ class InventoryManager:
             item_def_id: Item definition ID
             quantity: Number of items
             condition: Item condition
+            water: Canteens only: drinks held (None = full)
+            water_tainted: Canteens only: whether the water is tainted
         """
         room_item = RoomItem(
             room_id=room_id,
             item_definition_id=item_def_id,
             quantity=quantity,
             condition=condition,
+            water=water,
+            water_tainted=water_tainted,
         )
         session.add(room_item)
         await session.flush()
@@ -539,6 +557,8 @@ class InventoryManager:
             item_def.id,
             pickup_qty,
             room_item.condition,
+            water=room_item.water,
+            water_tainted=bool(room_item.water_tainted),
         )
 
         if success:

@@ -5,7 +5,6 @@ import logging
 import os
 import signal
 import sys
-from typing import Optional
 
 from dotenv import load_dotenv
 
@@ -51,7 +50,7 @@ def setup_logging() -> None:
 
 async def init_database() -> None:
     """Initialize database connection and tables."""
-    from src.database.connection import init_database, get_database
+    from src.database.connection import init_database
 
     database_url = os.getenv(
         "DATABASE_URL",
@@ -64,41 +63,35 @@ async def init_database() -> None:
     logging.getLogger(__name__).info("Database initialized")
 
 
-async def shutdown(
-    loop: asyncio.AbstractEventLoop,
-    signal: Optional[signal.Signals] = None,
-) -> None:
-    """Clean shutdown handler.
+async def serve(host: str, port: int) -> None:
+    """Initialize the database and run the game server until cancelled."""
+    await init_database()
 
-    Args:
-        loop: Event loop
-        signal: Signal that triggered shutdown
-    """
+    from src.server.game_loop import run_server
+
     logger = logging.getLogger(__name__)
+    logger.info(f"Starting server on {host}:{port}")
+    logger.info("Connect using: telnet localhost 4000")
+    logger.info("Press Ctrl+C to stop")
 
-    if signal:
-        logger.info(f"Received exit signal {signal.name}")
+    await run_server(host, port)
 
+
+async def cleanup() -> None:
+    """Cancel whatever is still running, then close the database."""
+    logger = logging.getLogger(__name__)
     logger.info("Shutting down...")
 
-    # Close database
-    try:
-        from src.database.connection import get_database
-        db = get_database()
-        await db.close()
-    except Exception as e:
-        logger.error(f"Error closing database: {e}")
-
-    # Cancel all running tasks
     tasks = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
-
     for task in tasks:
         task.cancel()
-
-    logger.info(f"Cancelling {len(tasks)} outstanding tasks")
     await asyncio.gather(*tasks, return_exceptions=True)
 
-    loop.stop()
+    try:
+        from src.database.connection import get_database
+        await get_database().close()
+    except Exception as e:
+        logger.error(f"Error closing database: {e}")
 
 
 def main() -> None:
@@ -118,32 +111,23 @@ def main() -> None:
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
 
-    # Set up signal handlers
+    def stop(sig: signal.Signals) -> None:
+        # Cancel every task, not just the server: it waits for its clients
+        logger.info(f"Received exit signal {sig.name}")
+        for task in asyncio.all_tasks(loop):
+            task.cancel()
+
     for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(
-            sig,
-            lambda s=sig: asyncio.create_task(shutdown(loop, s)),
-        )
+        loop.add_signal_handler(sig, stop, sig)
 
     try:
-        # Initialize database
-        loop.run_until_complete(init_database())
-
-        # Import and run server
-        from src.server.game_loop import run_server
-
-        logger.info(f"Starting server on {host}:{port}")
-        logger.info("Connect using: telnet localhost 4000")
-        logger.info("Press Ctrl+C to stop")
-
-        loop.run_until_complete(run_server(host, port))
-
-    except KeyboardInterrupt:
-        logger.info("Keyboard interrupt received")
+        loop.run_until_complete(serve(host, port))
+    except asyncio.CancelledError:
+        pass  # Asked to stop
     except Exception as e:
         logger.exception(f"Server error: {e}")
     finally:
-        loop.run_until_complete(shutdown(loop))
+        loop.run_until_complete(cleanup())
         loop.close()
         logger.info("Server stopped")
 
