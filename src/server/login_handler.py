@@ -105,37 +105,43 @@ async def handle_login_flow(conn: ClientConnection) -> bool:
         db = get_database()
         async with db.session() as session:
             player, error = await authenticate_player(session, username, password)
+            character = await get_character(session, player) if player else None
 
-            if player is None:
-                await conn.send(formatter.error(error))
-                await conn.send("")
+        if player is None:
+            await conn.send(formatter.error(error))
+            await conn.send("")
+            continue
+
+        if character is None:
+            # Need to create character
+            await conn.send("")
+            await conn.send("You don't have a character yet. Let's create one!")
+            character = await handle_character_creation(conn, player)
+            if character is None:
                 continue
 
-            # Check for character
-            character = await get_character(session, player)
+        await enter_game(conn, player, character)
 
-            if character is None:
-                # Need to create character
-                await conn.send("")
-                await conn.send("You don't have a character yet. Let's create one!")
-                character = await handle_character_creation(conn, session, player)
-                if character is None:
-                    continue
+        await conn.send("")
+        await conn.send(formatter.success(f"Welcome back, {character.name}!"))
+        await conn.send("")
 
-            # Create session
-            await create_session(session, player)
+        return True
 
-            # Set connection state
-            conn.player_id = player.id
-            conn.character_id = character.id
-            conn.username = player.username
-            conn.state = ConnectionState.PLAYING
 
-            await conn.send("")
-            await conn.send(formatter.success(f"Welcome back, {character.name}!"))
-            await conn.send("")
+async def enter_game(
+    conn: ClientConnection,
+    player: Player,
+    character: Character,
+) -> None:
+    """Record the login session and mark the connection as playing."""
+    async with get_database().session() as session:
+        await create_session(session, player)
 
-            return True
+    conn.player_id = player.id
+    conn.character_id = character.id
+    conn.username = player.username
+    conn.state = ConnectionState.PLAYING
 
 
 async def handle_registration(conn: ClientConnection) -> bool:
@@ -189,32 +195,26 @@ async def handle_registration(conn: ClientConnection) -> bool:
     async with db.session() as session:
         player, error = await create_player(session, username, password)
 
-        if player is None:
-            await conn.send(formatter.error(error))
-            return False
+    if player is None:
+        await conn.send(formatter.error(error))
+        return False
 
-        await conn.send(formatter.success("Account created!"))
-        await conn.send("")
+    await conn.send(formatter.success("Account created!"))
+    await conn.send("")
 
-        # Create character
-        character = await handle_character_creation(conn, session, player)
-        if character is None:
-            return False
+    # Create character
+    character = await handle_character_creation(conn, player)
+    if character is None:
+        return False
 
-        # Create session and set connection state
-        await create_session(session, player)
+    await enter_game(conn, player, character)
 
-        conn.player_id = player.id
-        conn.character_id = character.id
-        conn.username = player.username
-        conn.state = ConnectionState.PLAYING
+    await conn.send("")
+    await conn.send(formatter.success(f"Welcome to Goldfield, {character.name}!"))
+    await conn.send("Type 'help' for a list of commands.")
+    await conn.send("")
 
-        await conn.send("")
-        await conn.send(formatter.success(f"Welcome to Goldfield, {character.name}!"))
-        await conn.send("Type 'help' for a list of commands.")
-        await conn.send("")
-
-        return True
+    return True
 
 
 async def give_starting_equipment(session, character_id: int) -> None:
@@ -248,14 +248,14 @@ async def give_starting_equipment(session, character_id: int) -> None:
 
 async def handle_character_creation(
     conn: ClientConnection,
-    session,
     player: Player,
 ) -> Optional[Character]:
     """Handle character creation.
 
+    No database session is open while waiting for the player to type a name.
+
     Args:
         conn: Client connection
-        session: Database session
         player: Player account
 
     Returns:
@@ -275,14 +275,14 @@ async def handle_character_creation(
         await conn.send(formatter.error("Character creation cancelled."))
         return None
 
-    character, error = await create_character(session, player, name)
+    async with get_database().session() as session:
+        character, error = await create_character(session, player, name)
+        if character is not None:
+            await give_starting_equipment(session, character.id)
 
     if character is None:
         await conn.send(formatter.error(error))
         return None
-
-    # Give starting equipment
-    await give_starting_equipment(session, character.id)
 
     await conn.send("")
     await conn.send(f"You arrive in Goldfield with $50 in your pocket,")

@@ -92,10 +92,13 @@ CREATE TABLE IF NOT EXISTS character_inventory (
     condition INTEGER DEFAULT 100,  -- 0-100 durability
     is_equipped BOOLEAN DEFAULT FALSE,
     water INTEGER,  -- canteens only: drinks held (NULL = full)
-    water_tainted BOOLEAN NOT NULL DEFAULT FALSE,  -- canteens only
-
-    UNIQUE(character_id, item_definition_id, condition)
+    water_tainted BOOLEAN NOT NULL DEFAULT FALSE  -- canteens only
 );
+
+-- Upgrade existing databases: players may carry two of the same item. The
+-- game server also does this at startup. (Postgres cut the name to 63 characters.)
+ALTER TABLE character_inventory DROP CONSTRAINT IF EXISTS
+    character_inventory_character_id_item_definition_id_conditi_key;
 
 -- Upgrade existing databases that were created before water tracking
 ALTER TABLE character_inventory ADD COLUMN IF NOT EXISTS water INTEGER;
@@ -135,6 +138,13 @@ CREATE TABLE IF NOT EXISTS room_npcs (
     is_alive BOOLEAN DEFAULT TRUE,
     current_health INTEGER
 );
+
+-- Remove copies left by earlier runs of this script, then prevent new ones
+DELETE FROM room_npcs a USING room_npcs b
+WHERE a.id > b.id
+  AND a.room_id = b.room_id
+  AND a.npc_definition_id = b.npc_definition_id;
+CREATE UNIQUE INDEX IF NOT EXISTS unique_room_npc ON room_npcs(room_id, npc_definition_id);
 
 -- Sessions table for active connections
 CREATE TABLE IF NOT EXISTS sessions (
@@ -626,7 +636,7 @@ INSERT INTO room_npcs (room_id, npc_definition_id, is_alive, current_health) VAL
 (7, 10, true, 100),  -- Sheriff in Sheriff's Office
 (8, 11, true, 100),  -- Sarah Wells in Gazette
 (9, 4, true, 100)    -- Doc Morrison in Doctor's Office
-ON CONFLICT DO NOTHING;
+ON CONFLICT (room_id, npc_definition_id) DO NOTHING;
 
 -- ============================================================================
 -- STARTING EQUIPMENT - Give new characters starting items

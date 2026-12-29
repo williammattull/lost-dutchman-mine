@@ -220,6 +220,10 @@ class RoomNpc(Base):
     is_alive = Column(Boolean, default=True)
     current_health = Column(Integer)
 
+    __table_args__ = (
+        UniqueConstraint("room_id", "npc_definition_id", name="unique_room_npc"),
+    )
+
     # Relationships
     room = relationship("Room", back_populates="npcs")
     definition = relationship("NpcDefinition")

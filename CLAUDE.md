@@ -46,6 +46,9 @@ docker-compose exec game-server pytest tests/test_combat.py
 # Run specific test
 docker-compose exec game-server pytest tests/test_combat.py::test_attack_damage -v
 
+# Include the PostgreSQL tests (each creates and drops its own database)
+docker-compose exec -e TEST_DATABASE_URL=postgresql://dutchman:goldmine@db:5432/lost_dutchman game-server pytest
+
 # Connect to game (once server is running)
 telnet localhost 4000
 

@@ -74,8 +74,10 @@ class EconomyManager:
                 RoomNpc.room_id == room_id,
                 NpcDefinition.npc_type == "shopkeeper",
             )
+            .order_by(RoomNpc.id)
         )
-        row = result.one_or_none()
+        # Older databases may hold the same shopkeeper twice
+        row = result.first()
 
         if not row:
             return None

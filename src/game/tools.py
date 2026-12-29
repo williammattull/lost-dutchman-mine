@@ -72,25 +72,18 @@ async def wear_tool(
     new = old - amount
 
     if new <= 0:
-        await session.delete(tool)
+        if (tool.quantity or 1) > 1:
+            # Older saves can hold several tools in one row: only one breaks
+            tool.quantity -= 1
+            tool.condition = 100
+        else:
+            await session.delete(tool)
         await session.flush()
         return ToolWear(
             condition=0,
             broke=True,
             message=f"Your {name} snaps! You'll need a new one from the Mercantile.",
         )
-
-    # The inventory is unique per (character, item, condition): step past any
-    # spare that already sits at the new condition.
-    others = await session.execute(
-        select(CharacterInventory.condition)
-        .where(CharacterInventory.character_id == character_id)
-        .where(CharacterInventory.item_definition_id == item_id)
-        .where(CharacterInventory.id != tool.id)
-    )
-    taken = {c for (c,) in others.all()}
-    while new in taken and new > 1:
-        new -= 1
 
     tool.condition = new
     await session.flush()

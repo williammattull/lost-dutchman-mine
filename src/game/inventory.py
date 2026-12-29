@@ -136,7 +136,9 @@ class Inventory:
                 if inv_item.definition_id == item.definition_id:
                     return True, ""
 
-        if self.slots_used >= self.max_slots:
+        # Non-stackable items take a slot each
+        slots_needed = 1 if item.is_stackable else item.quantity
+        if slots_needed > self.slots_available:
             return False, "Your inventory is full."
 
         return True, ""
@@ -283,24 +285,26 @@ class InventoryManager:
                 select(CharacterInventory).where(
                     CharacterInventory.character_id == character_id,
                     CharacterInventory.item_definition_id == item_def_id,
-                )
+                ).order_by(CharacterInventory.id)
             )
-            existing_item = existing.scalar_one_or_none()
+            existing_item = existing.scalars().first()
 
             if existing_item:
                 existing_item.quantity += quantity
                 await session.flush()
                 return True, f"Added {quantity}x {item_def.name} to your inventory."
 
-        # Add new inventory entry
-        inv_item = CharacterInventory(
-            character_id=character_id,
-            item_definition_id=item_def_id,
-            quantity=quantity,
-            condition=condition,
-            is_equipped=False,
-        )
-        session.add(inv_item)
+        # Add one stack, or one entry per item when they don't stack: each
+        # tool wears and each canteen holds water on its own
+        stacks = [quantity] if item_def.is_stackable else [1] * quantity
+        for stack_quantity in stacks:
+            session.add(CharacterInventory(
+                character_id=character_id,
+                item_definition_id=item_def_id,
+                quantity=stack_quantity,
+                condition=condition,
+                is_equipped=False,
+            ))
         await session.flush()
 
         return True, f"You pick up {item_def.name}."

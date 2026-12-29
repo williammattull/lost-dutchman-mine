@@ -274,7 +274,7 @@ class CommandRegistry:
             return True
         except Exception as e:
             logger.exception(f"Error executing command {parsed.verb}: {e}")
-            await connection.send(f"An error occurred: {e}")
+            await connection.send("Something went wrong. Please try again.")
             return True
 
     @property

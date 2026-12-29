@@ -15,6 +15,12 @@ DO = bytes([253])    # Do option
 DONT = bytes([254])  # Don't option
 ECHO = bytes([1])    # Echo option
 
+# A client that has stopped reading is dropped once this much output is waiting
+# for it, or if it hasn't caught up this long after its last command.
+MAX_PENDING_OUTPUT = 256 * 1024
+FLUSH_TIMEOUT = 30.0
+CLOSE_TIMEOUT = 5.0
+
 
 class ConnectionState(Enum):
     """States for client connection."""
@@ -55,7 +61,10 @@ class ClientConnection:
         self.address = f"{peername[0]}:{peername[1]}" if peername else "unknown"
 
     async def send(self, message: str, newline: bool = True) -> None:
-        """Send a message to the client.
+        """Queue a message for the client without waiting for it to be read.
+
+        Never blocks, so one stalled client can't hold up another player's
+        command, a broadcast or the game tick.
 
         Args:
             message: Text to send
@@ -65,14 +74,32 @@ class ClientConnection:
             if newline:
                 message = message + "\r\n"
             self.writer.write(message.encode("utf-8"))
-            await self.writer.drain()
+            if self.writer.transport.get_write_buffer_size() > MAX_PENDING_OUTPUT:
+                self._drop("too much unread output")
         except Exception as e:
             logger.error(f"Error sending to {self.address}: {e}")
             self.state = ConnectionState.DISCONNECTED
 
     async def send_prompt(self, prompt: str = "> ") -> None:
-        """Send a command prompt to the client."""
+        """Send a command prompt, then wait for the client to catch up.
+
+        This is the only wait on the client's reading speed. It must not be
+        called while holding a database session.
+        """
         await self.send(prompt, newline=False)
+        try:
+            await asyncio.wait_for(self.writer.drain(), timeout=FLUSH_TIMEOUT)
+        except asyncio.TimeoutError:
+            self._drop("stopped reading")
+        except Exception as e:
+            logger.debug(f"Error flushing to {self.address}: {e}")
+            self.state = ConnectionState.DISCONNECTED
+
+    def _drop(self, reason: str) -> None:
+        """Disconnect at once, discarding any unread output."""
+        logger.warning(f"Dropping {self.address}: {reason}")
+        self.state = ConnectionState.DISCONNECTED
+        self.writer.transport.abort()
 
     async def _set_echo(self, enabled: bool) -> None:
         """Enable or disable server-side echo (for password hiding).
@@ -231,7 +258,9 @@ class ClientConnection:
         self.state = ConnectionState.DISCONNECTED
         try:
             self.writer.close()
-            await self.writer.wait_closed()
+            await asyncio.wait_for(self.writer.wait_closed(), timeout=CLOSE_TIMEOUT)
+        except asyncio.TimeoutError:
+            self.writer.transport.abort()
         except Exception as e:
             logger.debug(f"Error closing connection {self.address}: {e}")
 

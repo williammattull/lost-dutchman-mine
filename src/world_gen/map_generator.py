@@ -4,6 +4,7 @@ Generates a coordinate-based wilderness map with various terrain types,
 rivers, caves, and the Lost Dutchman Mine.
 """
 
+import heapq
 import logging
 import random
 from dataclasses import dataclass, field
@@ -11,6 +12,10 @@ from enum import Enum
 from typing import Optional, List, Tuple, Dict, Set
 
 logger = logging.getLogger(__name__)
+
+
+# Mountains this high can't be walked over
+IMPASSABLE_ELEVATION = 9
 
 
 class TerrainType(Enum):
@@ -40,7 +45,7 @@ class WildernessCell:
     def is_passable(self) -> bool:
         """Check if this cell can be walked through."""
         # Very high mountains are impassable
-        if self.terrain == TerrainType.MOUNTAIN and self.elevation >= 9:
+        if self.terrain == TerrainType.MOUNTAIN and self.elevation >= IMPASSABLE_ELEVATION:
             return False
         return True
 
@@ -109,6 +114,66 @@ class WildernessMap:
                 neighbors.append((nx, ny))
         return neighbors
 
+    @property
+    def entry_point(self) -> Tuple[int, int]:
+        """The cell the Desert Road leads into."""
+        return self.width // 2, self.height - 1
+
+    def get_steps(self, x: int, y: int) -> List[Tuple[int, int]]:
+        """Neighbors a player could step to, ignoring impassable mountains.
+
+        North of the entry point is the way back to town, not the next cell.
+        """
+        steps = self.get_neighbors(x, y)
+        if (x, y) == self.entry_point:
+            steps = [step for step in steps if step != (x, y - 1)]
+        return steps
+
+    def open_paths_to_sites(self) -> List[Tuple[int, int]]:
+        """Make every cave and mine reachable from the entry point.
+
+        Lowers as few impassable mountains as possible to just under the
+        impassable height. Returns the cells that were opened.
+        """
+        opened = []
+        sites = self.caves + self.mines
+        if self.lost_dutchman_location:
+            sites = [self.lost_dutchman_location] + sites
+
+        for site in sites:
+            for cell in self._cheapest_path(site):
+                if not cell.is_passable:
+                    cell.elevation = IMPASSABLE_ELEVATION - 1
+                    opened.append((cell.x, cell.y))
+        return opened
+
+    def _cheapest_path(self, target: Tuple[int, int]) -> List[WildernessCell]:
+        """Path from the entry point crossing the fewest impassable cells."""
+        start = self.entry_point
+        blocked = 0 if self.cells[start].is_passable else 1
+        best = {start: (blocked, 0)}  # (impassable cells, steps)
+        came_from: Dict[Tuple[int, int], Tuple[int, int]] = {}
+        queue = [(best[start], start)]
+
+        while queue:
+            cost, position = heapq.heappop(queue)
+            if position == target:
+                break
+            if cost > best[position]:
+                continue
+            for step in self.get_steps(*position):
+                walls = 0 if self.cells[step].is_passable else 1
+                step_cost = (cost[0] + walls, cost[1] + 1)
+                if step not in best or step_cost < best[step]:
+                    best[step] = step_cost
+                    came_from[step] = position
+                    heapq.heappush(queue, (step_cost, step))
+
+        path = [target]
+        while path[-1] != start:
+            path.append(came_from[path[-1]])
+        return [self.cells[position] for position in path]
+
 
 class MapGenerator:
     """Generates procedural wilderness maps."""
@@ -131,6 +196,8 @@ class MapGenerator:
         "Red Mountain",
         "Picacho Peak",
     ]
+    OASIS_NAME = "Desert Oasis"
+    LOST_DUTCHMAN_NAME = "The Lost Dutchman Mine"
 
     def __init__(self, seed: Optional[int] = None):
         """Initialize the map generator.
@@ -193,6 +260,11 @@ class MapGenerator:
 
         # Step 9: Add oases
         self._place_oases(wilderness)
+
+        # Step 10: Make sure peaks don't wall off any cave or mine
+        opened = wilderness.open_paths_to_sites()
+        if opened:
+            logger.info(f"Opened {len(opened)} mountain cells to reach every site")
 
         logger.info(f"Generated map with {len(wilderness.caves)} caves, "
                    f"{len(wilderness.mines)} mines")
@@ -409,7 +481,7 @@ class MapGenerator:
             cell = wilderness.cells[(x, y)]
             cell.terrain = TerrainType.MINE_ENTRANCE
             cell.is_lost_dutchman = True
-            cell.landmark_name = "The Lost Dutchman Mine"
+            cell.landmark_name = self.LOST_DUTCHMAN_NAME
             cell.has_landmark = True
             wilderness.lost_dutchman_location = best_location
             logger.info(f"Lost Dutchman Mine placed at ({x}, {y})")
@@ -456,5 +528,5 @@ class MapGenerator:
                     if not near_river:
                         cell.terrain = TerrainType.OASIS
                         cell.has_landmark = True
-                        cell.landmark_name = f"Desert Oasis"
+                        cell.landmark_name = self.OASIS_NAME
                         break
