@@ -1,0 +1,384 @@
+"""The notice board: reading it, talking to people, and the jobs behind it."""
+
+import random
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+
+import src.server.game_loop  # noqa: F401  (registers every command)
+from src.commands import basic, combat as combat_commands, inventory, jobs as job_commands
+from src.commands import quest as quest_commands
+from src.database.models import (
+    Character, CharacterInventory, CharacterJob, ItemDefinition, NpcDefinition, Player, Room,
+    RoomExit, RoomNpc,
+)
+from src.game import jobs
+from src.game.combat import EnemyType, reset_combat_system
+from src.game.wilderness import WildernessManager
+from src.server.command_parser import registry
+from src.world_gen.map_generator import MapGenerator
+
+SEED_SQL = (Path(__file__).parent.parent / "scripts" / "init_db.sql").read_text()
+SQUARE, SALOON, MERCANTILE, LIVERY, SHERIFFS, DOCS, ROAD = 1, 2, 3, 4, 7, 9, 10
+KNIFE = 21
+PEOPLE = [
+    (jobs.HENDERSON, "Mr. Henderson", MERCANTILE), (jobs.MURPHY, "Old Murphy", LIVERY),
+    (jobs.JAKE, "Bartender Jake", SALOON), (jobs.DOC, "Doc Morrison", DOCS),
+    (jobs.SHERIFF, "Sheriff Tom Brennan", SHERIFFS), (jobs.DAN, "Dapper Dan", SALOON),
+    (jobs.RED, "Red", SALOON), (jobs.SLIM, "Slim", LIVERY), (jobs.SMITH, "Mr. Smith", SALOON),
+]
+
+
+class Alice:
+    character_id = 1
+
+    def __init__(self, session):
+        self.session = session
+        self.sent = []
+
+    async def send(self, message, newline=True):
+        self.sent.append(message)
+
+    async def type(self, line):
+        self.sent = []
+        assert await registry.execute(self, line)
+        return "\n".join(self.sent)
+
+    async def character(self):
+        return await self.session.get(Character, 1)
+
+    async def at(self, room_id):
+        (await self.character()).current_room_id = room_id
+        await self.session.commit()
+
+    async def give(self, item_id, quantity=1):
+        self.session.add(CharacterInventory(
+            character_id=1, item_definition_id=item_id, quantity=quantity, is_equipped=True))
+        await self.session.commit()
+
+    async def job(self, job_id):
+        return await self.session.scalar(select(CharacterJob).where(CharacterJob.job_id == job_id))
+
+    async def take(self, room_id, person):
+        await self.at(room_id)
+        assert "ACCEPT" in await self.type(f"talk {person}")
+        assert "You take the job" in await self.type("accept")
+
+
+@pytest.fixture
+async def alice(db_session, monkeypatch):
+    """Alice in the Town Square with $50, and everyone at their posts."""
+    names = {SQUARE: "Town Square", SALOON: "Saloon", MERCANTILE: "Mercantile", LIVERY: "Livery",
+             SHERIFFS: "Sheriff", DOCS: "Doc", ROAD: "Desert Road"}
+    db_session.add_all([
+        *(Room(id=i, name=n, description="d", room_type="town") for i, n in names.items()),
+        *(Room(id=2001 + i, name=f"Desert {i}", description="d", room_type="wilderness",
+               terrain="desert") for i in range(3)),
+        RoomExit(from_room_id=ROAD, to_room_id=2001, direction="south"),
+        RoomExit(from_room_id=2001, to_room_id=2002, direction="south"),
+        RoomExit(from_room_id=2002, to_room_id=2003, direction="south"),
+        RoomExit(from_room_id=2001, to_room_id=ROAD, direction="north"),
+        ItemDefinition(id=jobs.RAW_FISH, name="Raw Fish", category="food", is_stackable=True),
+        ItemDefinition(id=jobs.PARCEL, name="Henderson's Parcel", category="misc"),
+        ItemDefinition(id=jobs.SEALED_BOX, name="Sealed Box", category="misc",
+                       description="tiny air holes"),
+        ItemDefinition(id=KNIFE, name="Hunting Knife", category="weapon"),
+        ItemDefinition(id=36, name="Snake Meat", category="food", is_stackable=True),
+        ItemDefinition(id=76, name="Stolen Goods", category="misc", is_stackable=True),
+        *(NpcDefinition(id=i, name=n, npc_type="friendly", dialogue="Howdy.")
+          for i, n, _ in PEOPLE),
+        *(RoomNpc(room_id=room, npc_definition_id=i, is_alive=True) for i, _, room in PEOPLE),
+        Player(id=1, username="alice", password_hash="x"),
+        Character(id=1, player_id=1, name="Alice", money=Decimal("50.00"), health=100,
+                  current_room_id=SQUARE),
+    ])
+    await db_session.commit()
+
+    class FakeDatabase:
+        @asynccontextmanager
+        async def session(self):
+            yield db_session
+            await db_session.commit()
+
+    for module in (basic, combat_commands, inventory, job_commands, quest_commands):
+        monkeypatch.setattr(module, "get_database", FakeDatabase)
+    wilderness = WildernessManager()
+    wilderness._wilderness_map = MapGenerator(seed=42).generate()
+    monkeypatch.setattr("src.game.wilderness._wilderness_manager", wilderness)
+    monkeypatch.setattr("src.game.room._room_manager", None)
+    reset_combat_system(seed=1).check_encounter = lambda *a: None
+    monkeypatch.setattr("src.game.bounty.BountySystem.should_spawn_wanted", lambda *a: None)
+    return Alice(db_session)
+
+
+def current_enemy():
+    state = combat_commands.get_combat_system().get_combat_state(1)
+    return state["enemy"] if state else None
+
+
+async def beat_enemy(alice):
+    """Win the current fight with one certain blow."""
+    system = combat_commands.get_combat_system()
+    enemy = current_enemy()
+    enemy.health, enemy.dodge, enemy.accuracy = 1, 0, 0
+    system.rng.randint = lambda low, high: max(low, 1)
+    return await alice.type("attack")
+
+
+# --- The board -------------------------------------------------------------
+
+
+async def test_the_square_points_to_the_board_and_look_shows_people(alice):
+    assert "READ BOARD" in await alice.type("look")
+    await alice.at(SALOON)
+    text = await alice.type("look")
+    assert "You see: Bartender Jake, Dapper Dan, Red, Mr. Smith" in text
+    assert "READ BOARD" not in text
+
+
+async def test_reading_the_board(alice):
+    text = await alice.type("read board")
+    assert all(notice.headline in text for notice in jobs.NOTICES)
+    assert await alice.type("look at board") == text
+    assert "Ask for Red" in await alice.type("read 1")
+    assert "Ask for Red" in await alice.type("read notice 1")
+    assert "only 9 notices" in await alice.type("read 10")
+    assert "only 9 notices" in await alice.type("read 0")
+    assert "READ BOARD" in await alice.type("read")
+
+    await alice.at(SALOON)
+    assert "Town Square" in await alice.type("read board")
+
+
+def test_every_job_has_a_notice_and_a_seeded_giver_and_item():
+    assert {n.job for n in jobs.NOTICES if n.job} == set(jobs.JOBS)
+    for npc_id, name, room in PEOPLE:
+        assert f"({npc_id}, '{name}'" in SEED_SQL and f"({room}, {npc_id}, true" in SEED_SQL
+    assert f"({jobs.PARCEL}, 'Henderson''s Parcel'" in SEED_SQL
+    assert f"({jobs.SEALED_BOX}, 'Sealed Box'" in SEED_SQL
+    assert f"({jobs.RAW_FISH}, 'Raw Fish'" in SEED_SQL
+
+
+# --- Talking and accepting -------------------------------------------------
+
+
+@pytest.mark.parametrize("line", ["talk red", "talk to Red", "ask for red", "TALK WITH RED"])
+async def test_ways_to_ask_for_red(alice, line):
+    await alice.at(SALOON)
+    assert "freight wagon" in await alice.type(line)
+
+
+async def test_talking_to_nobody_in_particular(alice):
+    assert "nobody here" in await alice.type("talk")
+    await alice.at(SALOON)
+    assert "You see: Bartender Jake" in await alice.type("talk")
+    assert "Talk to whom" in await alice.type("talk gertrude")
+    assert "Table's full" in await alice.type("talk dan")
+    await alice.at(DOCS)
+    assert "Howdy." in await alice.type("talk")
+
+
+async def test_accept_only_takes_what_was_just_offered_here(alice):
+    await alice.at(SALOON)
+    assert "TALK to someone" in await alice.type("accept")
+    await alice.type("talk red")
+    assert "TALK to someone" in await alice.type("accept smith")
+    await alice.at(LIVERY)
+    assert "TALK to someone" in await alice.type("accept")
+    assert await alice.job("bandits") is None
+
+
+async def test_one_job_at_a_time(alice):
+    await alice.take(SALOON, "red")
+    assert "already have a job" in await alice.type("talk jake")
+    alice.job_offer = ("fish", SALOON)
+    assert "already have a job" in await alice.type("accept")
+    assert "Hunt bandits" in await alice.type("quests")
+
+    assert "give up" in await alice.type("abandon")
+    assert "no job to abandon" in await alice.type("abandon")
+    await alice.take(SALOON, "jake")
+
+
+# --- Honest jobs -----------------------------------------------------------
+
+
+async def test_parcel(alice):
+    await alice.take(MERCANTILE, "henderson")
+    assert "counting on that" in await alice.type("drop parcel")
+    assert "Not done yet" in await alice.type("talk henderson")
+
+    await alice.at(DOCS)
+    assert "+$3.00" in await alice.type("talk doc")
+    assert (await alice.character()).money == Decimal("53.00")
+    assert await jobs._count(alice.session, 1, jobs.PARCEL) == 0
+    assert "Howdy." in await alice.type("talk doc")
+    assert "Behind you" in await alice.type("jobs")
+
+
+async def test_parcel_needs_room_in_the_pack(alice):
+    for _ in range(20):
+        alice.session.add(CharacterInventory(character_id=1, item_definition_id=KNIFE))
+    await alice.at(MERCANTILE)
+    await alice.type("talk henderson")
+    assert "can't carry it" in await alice.type("accept")
+    assert await alice.job("parcel") is None
+
+
+async def test_abandoning_the_parcel_gives_it_up(alice):
+    await alice.take(MERCANTILE, "henderson")
+    await alice.type("abandon")
+    assert await jobs._count(alice.session, 1, jobs.PARCEL) == 0
+    await alice.take(MERCANTILE, "henderson")
+
+
+async def test_fish(alice):
+    await alice.take(SALOON, "jake")
+    await alice.give(jobs.RAW_FISH, 2)
+    assert "2 in your pack" in await alice.type("talk jake")
+    await alice.give(jobs.RAW_FISH, 2)
+
+    assert "+$6.00" in await alice.type("talk jake")
+    assert await jobs._count(alice.session, 1, jobs.RAW_FISH) == 1
+
+
+async def test_bandit_hunt(alice, monkeypatch):
+    await alice.take(SALOON, "red")
+    monkeypatch.setattr(jobs, "BANDIT_HUNT_CHANCE", 1)
+    for count in range(1, jobs.BANDITS_WANTED + 1):
+        await alice.at(ROAD)
+        assert "! COMBAT !" in await alice.type("go south")
+        assert f"{count} of 3 bandits" in await beat_enemy(alice)
+
+    await alice.at(ROAD)
+    assert "COMBAT" not in await alice.type("go south")
+    await alice.at(SALOON)
+    assert "+$20.00" in await alice.type("talk red")
+    assert (await alice.character()).money == Decimal("70.00")
+
+
+async def test_only_bandits_count_and_only_on_the_job(alice):
+    combat = combat_commands.get_combat_system()
+    alice_row = await alice.character()
+    bandit = combat.create_enemy(EnemyType.BANDIT)
+    assert (await jobs.record_victory(alice.session, alice_row, bandit, combat)).message is None
+
+    await alice.take(SALOON, "red")
+    snake = combat.create_enemy(EnemyType.RATTLESNAKE)
+    await jobs.record_victory(alice.session, alice_row, snake, combat)
+    assert (await alice.job("bandits")).progress == 0
+
+
+async def test_honest_jobs_come_back_after_a_day(alice):
+    await alice.take(MERCANTILE, "henderson")
+    await alice.at(DOCS)
+    await alice.type("talk doc")
+    await alice.at(MERCANTILE)
+    assert "tomorrow" in await alice.type("talk henderson")
+    assert "TALK to someone" in await alice.type("accept")
+
+    (await alice.job("parcel")).finished_at = (
+        datetime.now(timezone.utc) - jobs.REPEAT_DELAY - timedelta(seconds=1))
+    await alice.take(MERCANTILE, "henderson")
+    await alice.at(DOCS)
+    await alice.type("talk doc")
+    assert "x2" in await alice.type("jobs")
+
+
+# --- Traps -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("room, person, job_id", [
+    (LIVERY, "slim", "shortcut"), (SALOON, "smith", "box"),
+])
+async def test_traps_warn_first_and_can_be_left(alice, room, person, job_id):
+    await alice.take(room, person)
+    await alice.at(ROAD)
+
+    assert "could still turn back" in await alice.type("go south")
+    assert current_enemy() is None
+    await alice.type("go north")
+    assert current_enemy() is None
+    assert "give up" in await alice.type("abandon")
+    await alice.at(ROAD)
+    await alice.type("go south")
+    await alice.type("go south")
+    assert current_enemy() is None
+
+
+async def spring(alice, room, person):
+    await alice.take(room, person)
+    await alice.at(ROAD)
+    await alice.type("go south")
+    return await alice.type("go south")
+
+
+async def test_beating_the_ambush(alice):
+    assert "Slim sends his regards" in await spring(alice, LIVERY, "slim")
+    assert current_enemy().max_health == jobs.AMBUSHER_HEALTH
+
+    text = await beat_enemy(alice)
+    assert "second bandit" in text and "ATTACK, FLEE" in text
+    text = await beat_enemy(alice)
+    assert "+$18.00" in text and current_enemy() is None
+
+    assert (await alice.character()).money == Decimal("68.00")
+    assert "came out ahead" in await alice.type("jobs")
+    await alice.at(LIVERY)
+    assert "goes pale" in await alice.type("talk slim")
+    await alice.at(SQUARE)
+    assert "(torn down)" in await alice.type("read board")
+    assert "torn corner" in await alice.type("read 3")
+
+
+async def test_a_trap_springs_only_once_however_it_ends(alice):
+    await spring(alice, LIVERY, "slim")
+    combat_commands.get_combat_system().rng.randint = lambda low, high: low
+    assert "You escaped" in await alice.type("flee")
+
+    assert (await alice.job("shortcut")).status == jobs.SPRUNG
+    assert "got the better of you" in await alice.type("jobs")
+    await alice.type("go south")
+    assert current_enemy() is None
+    await alice.at(LIVERY)
+    assert "goes pale" in await alice.type("talk slim")
+    alice.job_offer = ("shortcut", LIVERY)
+    assert "isn't on offer" in await alice.type("accept")
+
+
+async def test_the_box(alice):
+    await alice.at(SALOON)
+    assert "sweating" in await alice.type("talk smith")
+    await alice.type("accept")
+    assert "air holes" in await alice.type("examine box")
+    await alice.type("abandon")
+
+    assert "rattlesnake drops at your feet" in await spring(alice, SALOON, "smith")
+    assert await jobs._count(alice.session, 1, jobs.SEALED_BOX) == 0
+    assert "+$8.00" in await beat_enemy(alice)
+
+
+async def test_taking_the_box_to_the_sheriff(alice):
+    await alice.take(SALOON, "smith")
+    await alice.at(SHERIFFS)
+    assert "+$12.00" in await alice.type("talk sheriff")
+    assert await jobs._count(alice.session, 1, jobs.SEALED_BOX) == 0
+    assert (await alice.job("box")).status == jobs.DONE
+    assert "Howdy." in await alice.type("talk sheriff")
+
+
+async def test_no_job_business_during_a_fight(alice):
+    await spring(alice, LIVERY, "slim")
+    for line in ("talk red", "accept", "abandon"):
+        assert "middle of a fight" in await alice.type(line)
+
+
+async def test_no_job_means_a_quiet_walk(alice):
+    combat = combat_commands.get_combat_system()
+    event = await jobs.travel(alice.session, await alice.character(), "desert", combat,
+                              rng=random.Random(1))
+    assert event.message is None and event.enemy is None

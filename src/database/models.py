@@ -264,6 +264,25 @@ class MineClaim(Base):
     registered_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class CharacterJob(Base):
+    """A character's progress on a job from the notice board."""
+    __tablename__ = "character_jobs"
+
+    id = Column(Integer, primary_key=True)
+    character_id = Column(
+        Integer, ForeignKey("characters.id", ondelete="CASCADE"), nullable=False
+    )
+    job_id = Column(String(32), nullable=False)  # A key of src.game.jobs.JOBS
+    status = Column(String(16), nullable=False)
+    progress = Column(Integer, default=0, server_default="0", nullable=False)
+    times_done = Column(Integer, default=0, server_default="0", nullable=False)
+    finished_at = Column(DateTime(timezone=True))
+
+    __table_args__ = (
+        UniqueConstraint("character_id", "job_id", name="unique_character_job"),
+    )
+
+
 class ExploredCell(Base):
     """Tracks wilderness cells explored by each character (fog-of-war)."""
     __tablename__ = "explored_cells"

@@ -28,6 +28,7 @@ import src.commands.activities  # noqa: F401
 import src.commands.combat  # noqa: F401
 import src.commands.rest  # noqa: F401
 import src.commands.quest  # noqa: F401
+import src.commands.jobs  # noqa: F401
 
 logger = logging.getLogger(__name__)
 

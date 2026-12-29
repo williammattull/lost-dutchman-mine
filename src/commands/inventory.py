@@ -10,6 +10,7 @@ from src.database.models import Character, ItemDefinition, CharacterInventory, R
 from src.server.command_parser import registry, ParsedCommand
 from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter, Colors
+from src.game.jobs import JOB_ITEMS
 from src.game.inventory import get_inventory_manager, ItemCategory
 from src.game.survival import get_survival_system
 from src.game.room import get_room_manager
@@ -163,6 +164,10 @@ async def cmd_drop(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         if not target_item:
             await conn.send(f"You don't have '{cmd.raw_args}'.")
+            return
+
+        if target_item.definition_id in JOB_ITEMS:
+            await conn.send("Someone is counting on that. ABANDON the job if you want rid of it.")
             return
 
         # Remove from inventory and add to room

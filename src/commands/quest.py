@@ -4,6 +4,7 @@ import logging
 
 from sqlalchemy import select
 
+from src.commands.jobs import read_board, wants_board
 from src.database.connection import get_database
 from src.database.models import Character
 from src.game import claim, quest
@@ -23,9 +24,12 @@ async def _load_character(session, character_id: int):
 
 @registry.command("read")
 async def cmd_read(conn: ClientConnection, cmd: ParsedCommand) -> None:
-    """Study the pieces of the Lost Dutchman map."""
+    """Read the notice board, or study the pieces of the Lost Dutchman map."""
+    if wants_board(cmd):
+        await read_board(conn, cmd)
+        return
     if "map" not in cmd.raw_args.lower() and "piece" not in cmd.raw_args.lower():
-        await conn.send("Read what? Try READ MAP.")
+        await conn.send("Read what? Try READ MAP, or READ BOARD in the Town Square.")
         return
 
     async with get_database().session() as session:
