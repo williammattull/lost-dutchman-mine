@@ -116,6 +116,7 @@ async def test_signup_holds_no_database_session_while_waiting(db_session, monkey
         readline_password = readline
 
     monkeypatch.setattr(login_handler, "get_database", FakeDatabase)
+    monkeypatch.setattr("src.server.game_loop._connection_manager", ConnectionManager())
 
     # Hangs up at the name prompt: the account is kept, without a character
     conn = ScriptedConnection("new", "alice", "secret1", "secret1")

@@ -81,9 +81,9 @@ Every **30 real seconds** the server:
 
 ### Account rules (`src/server/auth.py`)
 - Username: 3-20 characters, starts with a letter, then letters, digits or `_`. Stored lowercase.
-- Password: 6 or more characters, bcrypt hashed. No lockout and no rate limiting.
+- Password: 6 to 72 characters, bcrypt hashed. No lockout and no rate limiting.
 - Character name: 2-20 characters, letters, apostrophes and spaces. Names are not unique.
-- One character per account.
+- One character per account. Logging in again disconnects the earlier connection.
 
 ### Starting character
 | Field | Value |
@@ -340,7 +340,7 @@ Water: only the single river and the oases. There are no wells.
 Notes:
 - `eq` (equipment) and `sc` (score) are aliased but have no handler.
 - `buy` and `sell` take a quantity of 1-99: `buy jerky 5`, `buy 5 jerky`, `sell raw fish 3`, or `sell raw fish all`. With no quantity they trade one. You cannot sell more than you hold.
-- `drop` drops one unit.
+- `drop` drops one unit. `look` lists items on the ground, and a dropped canteen keeps its water.
 - Commands are blocked during combat: `go` requires you to `attack` or `flee` first.
 
 ---
@@ -435,7 +435,7 @@ New and existing canteens start **full**.
 - **Ore is worth more at the Assay Office**: it pays the full current market price (section 12), while Henderson pays 50% of the base price.
 
 ### Bank (Bank of Goldfield, room 6)
-`deposit <amount>`, `withdraw <amount>`, `balance`. There is no interest.
+`deposit <amount>`, `withdraw <amount>`, `balance`. Amounts must be whole cents. There is no interest.
 **[STUB]** A 5% / 30 game-day storage fee function exists but is never called.
 
 ---
@@ -567,6 +567,7 @@ Turn based. Each `attack` is one round: the player attacks, and if the enemy sur
 |---|---|---|
 | Fists | 5 | 70% |
 | Pickaxe equipped | 5 | 70% |
+| Hunting Knife equipped (new characters start with it equipped) | 10 | 70% |
 | Revolver equipped, with ammo | 15 | 85% |
 
 - Damage = base + random(-2..+5), minimum 1.

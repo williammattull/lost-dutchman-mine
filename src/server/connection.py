@@ -310,6 +310,16 @@ class ConnectionManager:
             await connection.close()
             logger.info(f"Connection removed: {connection}")
 
+    async def disconnect_others(self, connection: ClientConnection) -> None:
+        """Disconnect every other connection playing the same character."""
+        others = [
+            conn for conn in self._connections.values()
+            if conn is not connection and conn.character_id == connection.character_id
+        ]
+        for conn in others:
+            await conn.send("\nYou have logged in from somewhere else. Goodbye!")
+            await self.remove(conn)
+
     def get_by_player_id(self, player_id: int) -> Optional[ClientConnection]:
         """Get connection by player ID.
 

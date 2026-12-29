@@ -236,6 +236,8 @@ class InventoryManager:
         item_def_id: int,
         quantity: int = 1,
         condition: int = 100,
+        water: Optional[int] = None,
+        water_tainted: bool = False,
     ) -> Tuple[bool, str]:
         """Add an item to character's inventory.
 
@@ -245,6 +247,8 @@ class InventoryManager:
             item_def_id: Item definition ID
             quantity: Number of items
             condition: Item condition (0-100)
+            water: Canteens only: drinks held (None = full)
+            water_tainted: Canteens only: whether the water is tainted
 
         Returns:
             Tuple of (success, message)
@@ -304,6 +308,8 @@ class InventoryManager:
                 quantity=stack_quantity,
                 condition=condition,
                 is_equipped=False,
+                water=water,
+                water_tainted=water_tainted,
             ))
         await session.flush()
 
@@ -474,6 +480,8 @@ class InventoryManager:
                 quantity=room_item.quantity,
                 condition=room_item.condition,
                 is_stackable=item_def.is_stackable,
+                water=room_item.water,
+                water_tainted=bool(room_item.water_tainted),
             ))
 
         return items
@@ -485,6 +493,8 @@ class InventoryManager:
         item_def_id: int,
         quantity: int = 1,
         condition: int = 100,
+        water: Optional[int] = None,
+        water_tainted: bool = False,
     ) -> None:
         """Drop an item onto the ground in a room.
 
@@ -494,12 +504,16 @@ class InventoryManager:
             item_def_id: Item definition ID
             quantity: Number of items
             condition: Item condition
+            water: Canteens only: drinks held (None = full)
+            water_tainted: Canteens only: whether the water is tainted
         """
         room_item = RoomItem(
             room_id=room_id,
             item_definition_id=item_def_id,
             quantity=quantity,
             condition=condition,
+            water=water,
+            water_tainted=water_tainted,
         )
         session.add(room_item)
         await session.flush()
@@ -543,6 +557,8 @@ class InventoryManager:
             item_def.id,
             pickup_qty,
             room_item.condition,
+            water=room_item.water,
+            water_tainted=bool(room_item.water_tainted),
         )
 
         if success:

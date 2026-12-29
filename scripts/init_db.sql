@@ -110,8 +110,15 @@ CREATE TABLE IF NOT EXISTS room_items (
     room_id INTEGER REFERENCES rooms(id) ON DELETE CASCADE,
     item_definition_id INTEGER REFERENCES item_definitions(id),
     quantity INTEGER DEFAULT 1,
-    condition INTEGER DEFAULT 100
+    condition INTEGER DEFAULT 100,
+    water INTEGER,  -- canteens only, as in character_inventory
+    water_tainted BOOLEAN NOT NULL DEFAULT FALSE  -- canteens only
 );
+
+-- Upgrade existing databases that were created before dropped canteens kept
+-- their water. The game server also does this at startup.
+ALTER TABLE room_items ADD COLUMN IF NOT EXISTS water INTEGER;
+ALTER TABLE room_items ADD COLUMN IF NOT EXISTS water_tainted BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- NPCs definition
 CREATE TABLE IF NOT EXISTS npc_definitions (

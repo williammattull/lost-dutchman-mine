@@ -98,15 +98,18 @@ async def _get_character_weapon(session, character_id: int) -> tuple:
     ammo_item = ammo_query.scalars().first()
     has_ammo = ammo_item is not None
 
-    # Check for other equipped weapon (pickaxe)
+    # Check for other equipped weapons (knife, pickaxe) and use the best one
     weapon_query = await session.execute(
         select(CharacterInventory)
         .where(CharacterInventory.character_id == character_id)
         .where(CharacterInventory.is_equipped == True)
-        .where(CharacterInventory.item_definition_id.in_([2]))  # Pickaxe
+        .where(CharacterInventory.item_definition_id.in_(list(combat_system.WEAPON_NAMES)))
     )
-    other_weapon = weapon_query.scalars().first()
-    weapon_id = other_weapon.item_definition_id if other_weapon else None
+    weapon_id = max(
+        (weapon.item_definition_id for weapon in weapon_query.scalars()),
+        key=combat_system.WEAPON_DAMAGE.get,
+        default=None,
+    )
 
     return has_revolver, has_ammo, weapon_id, ammo_item
 

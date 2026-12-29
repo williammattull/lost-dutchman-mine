@@ -18,7 +18,7 @@ from sqlalchemy import (
     ARRAY,
 )
 from sqlalchemy.orm import declarative_base, relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import false, func
 
 
 Base = declarative_base()
@@ -185,6 +185,10 @@ class RoomItem(Base):
     item_definition_id = Column(Integer, ForeignKey("item_definitions.id"))
     quantity = Column(Integer, default=1)
     condition = Column(Integer, default=100)
+
+    # Canteens only, as in CharacterInventory
+    water = Column(Integer, nullable=True)
+    water_tainted = Column(Boolean, default=False, server_default=false(), nullable=False)
 
     # Relationships
     room = relationship("Room", back_populates="items")

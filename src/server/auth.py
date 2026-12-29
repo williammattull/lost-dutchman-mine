@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 USERNAME_MIN_LENGTH = 3
 USERNAME_MAX_LENGTH = 20
 PASSWORD_MIN_LENGTH = 6
+PASSWORD_MAX_BYTES = 72  # bcrypt's limit
 CHARACTER_NAME_MIN_LENGTH = 2
 CHARACTER_NAME_MAX_LENGTH = 20
 
@@ -57,8 +58,9 @@ def verify_password(password: str, password_hash: str) -> bool:
         True if password matches
     """
     try:
+        # Older bcrypt versions ignored anything past the limit; newer ones raise
         return bcrypt.checkpw(
-            password.encode("utf-8"),
+            password.encode("utf-8")[:PASSWORD_MAX_BYTES],
             password_hash.encode("utf-8")
         )
     except Exception as e:
@@ -95,6 +97,8 @@ def validate_password(password: str) -> Tuple[bool, str]:
     """
     if len(password) < PASSWORD_MIN_LENGTH:
         return False, f"Password must be at least {PASSWORD_MIN_LENGTH} characters."
+    if len(password.encode("utf-8")) > PASSWORD_MAX_BYTES:
+        return False, f"Password must be at most {PASSWORD_MAX_BYTES} characters."
     return True, ""
 
 

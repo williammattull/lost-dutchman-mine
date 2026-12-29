@@ -178,8 +178,10 @@ class CombatSystem:
     # Weapon IDs and their damage bonuses
     WEAPON_DAMAGE: Dict[int, int] = {
         20: 15,  # Colt Revolver
+        21: 10,  # Hunting Knife
         2: 5,   # Pickaxe (improvised)
     }
+    WEAPON_NAMES: Dict[int, str] = {21: "knife", 2: "pickaxe"}
 
     REVOLVER_ID = 20
     AMMUNITION_ID = 25
@@ -306,7 +308,7 @@ class CombatSystem:
             uses_ammo = True
         elif weapon_id and weapon_id in self.WEAPON_DAMAGE:
             base_damage = self.WEAPON_DAMAGE[weapon_id]
-            weapon_name = "pickaxe" if weapon_id == 2 else "weapon"
+            weapon_name = self.WEAPON_NAMES.get(weapon_id, "weapon")
 
         # Roll to hit
         hit_chance = 70  # Base hit chance

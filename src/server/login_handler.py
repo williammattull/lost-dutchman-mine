@@ -134,7 +134,12 @@ async def enter_game(
     player: Player,
     character: Character,
 ) -> None:
-    """Record the login session and mark the connection as playing."""
+    """Record the login session and mark the connection as playing.
+
+    A character can only be played from one place: the newest login wins.
+    """
+    from .game_loop import get_connection_manager
+
     async with get_database().session() as session:
         await create_session(session, player)
 
@@ -142,6 +147,8 @@ async def enter_game(
     conn.character_id = character.id
     conn.username = player.username
     conn.state = ConnectionState.PLAYING
+
+    await get_connection_manager().disconnect_others(conn)
 
 
 async def handle_registration(conn: ClientConnection) -> bool:
@@ -228,18 +235,18 @@ async def give_starting_equipment(session, character_id: int) -> None:
 
     # Starting items: canteen, beef jerky x3, hunting knife
     starting_items = [
-        (10, 1, 100),   # Canteen
-        (30, 3, 100),   # Beef Jerky x3
-        (21, 1, 100),   # Hunting Knife
+        (10, 1, False),  # Canteen
+        (30, 3, False),  # Beef Jerky x3
+        (21, 1, True),   # Hunting Knife, ready to use
     ]
 
-    for item_id, quantity, condition in starting_items:
+    for item_id, quantity, equipped in starting_items:
         inv_item = CharacterInventory(
             character_id=character_id,
             item_definition_id=item_id,
             quantity=quantity,
-            condition=condition,
-            is_equipped=False,
+            condition=100,
+            is_equipped=equipped,
         )
         session.add(inv_item)
 
