@@ -4,7 +4,7 @@ services:
     ports:
       - "4000:4000"
     environment:
-      - DATABASE_URL=postgresql://dutchman:goldmine@db:5432/lost_dutchman
+      - DATABASE_URL=postgresql://dutchman:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file, see README.md}@db:5432/lost_dutchman
       - REDIS_URL=redis://redis:6379/0
       - LOG_LEVEL=DEBUG
       - SERVER_HOST=0.0.0.0
@@ -25,7 +25,7 @@ services:
     image: postgres:15-alpine
     environment:
       - POSTGRES_USER=dutchman
-      - POSTGRES_PASSWORD=goldmine
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file, see README.md}
       - POSTGRES_DB=lost_dutchman
     volumes:
       - pgdata:/var/lib/postgresql/data

@@ -478,7 +478,7 @@ Implement hostile NPCs:
 ### 11.1 Production Docker Setup
 - [ ] Create optimized production Dockerfiles
 - [ ] Configure production Docker Compose
-- [ ] Set up environment variable management - *partly: settings come from the environment, but the password is fixed in `docker-compose.yml`*
+- [x] Set up environment variable management - *in `.env`, including the database password*
 - [ ] Implement secrets management
 - [ ] Configure logging aggregation
 
