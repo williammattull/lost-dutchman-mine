@@ -13,6 +13,7 @@ from .auth import (
     get_character,
     create_session,
 )
+from .limits import MAX_FAILURES_PER_CONNECTION, describe_wait, get_sign_in_limits
 from .output_formatter import formatter
 
 from src.game.hints import hint, try_typing
@@ -76,6 +77,7 @@ async def handle_login_flow(conn: ClientConnection) -> bool:
         True if login successful, False if connection should close
     """
     await show_welcome(conn)
+    failures = 0
 
     while True:
         conn.state = ConnectionState.LOGIN_USERNAME
@@ -96,6 +98,8 @@ async def handle_login_flow(conn: ClientConnection) -> bool:
             continue
 
         # Login flow
+        if await _refuse_sign_in(conn):
+            continue
         conn.state = ConnectionState.LOGIN_PASSWORD
         await conn.send_prompt("Password: ")
 
@@ -103,15 +107,34 @@ async def handle_login_flow(conn: ClientConnection) -> bool:
         if password is None:
             return False
 
-        # Authenticate
-        db = get_database()
-        async with db.session() as session:
-            player, error = await authenticate_player(session, username, password)
-            character = await get_character(session, player) if player else None
+        # Authenticate. The attempt counts as failed until it succeeds.
+        limit = get_sign_in_limits().failures
+        receipt = limit.take(conn.ip)
+        if receipt is None:
+            await _refuse_sign_in(conn)
+            continue
+        counts = False
+        try:
+            async with get_database().session() as session:
+                player, error = await authenticate_player(session, username, password)
+                character = await get_character(session, player) if player else None
+            counts = player is None
+        finally:
+            if not counts:
+                limit.give_back(conn.ip, receipt)
 
         if player is None:
+            failures += 1
+            logger.info(f"Failed sign-in from {conn.address}")
             await conn.send(formatter.error(error))
             await conn.send("")
+            if failures >= MAX_FAILURES_PER_CONNECTION:
+                if not await _refuse_sign_in(conn):
+                    await conn.send(
+                        "That's too many failed sign-ins on one connection. "
+                        "You can connect and try again now."
+                    )
+                return False
             continue
 
         if character is None:
@@ -129,6 +152,30 @@ async def handle_login_flow(conn: ClientConnection) -> bool:
         await conn.send("")
 
         return True
+
+
+async def _refuse_sign_in(conn: ClientConnection) -> bool:
+    """Turn away an address with too many failed sign-ins. True if refused."""
+    wait = get_sign_in_limits().failures.seconds_left(conn.ip)
+    if wait <= 0:
+        return False
+    await conn.send(formatter.error("Too many failed sign-ins from your address."))
+    await conn.send(hint(f"try again in {describe_wait(wait)}."))
+    await conn.send("")
+    return True
+
+
+async def _refuse_sign_up(conn: ClientConnection) -> bool:
+    """Turn away an address that made too many accounts. True if refused."""
+    wait = get_sign_in_limits().accounts.seconds_left(conn.ip)
+    if wait <= 0:
+        return False
+    await conn.send(formatter.error("Too many new accounts from your address."))
+    await conn.send(
+        hint(f"try again in {describe_wait(wait)}. You can still sign in to an account you have.")
+    )
+    await conn.send("")
+    return True
 
 
 async def enter_game(
@@ -162,6 +209,9 @@ async def handle_registration(conn: ClientConnection) -> bool:
     Returns:
         True if registration and login successful
     """
+    if await _refuse_sign_up(conn):
+        return False
+
     await conn.send("")
     await conn.send("=== New Prospector Registration ===")
     await conn.send("")
@@ -200,9 +250,19 @@ async def handle_registration(conn: ClientConnection) -> bool:
         return False
 
     # Create account
-    db = get_database()
-    async with db.session() as session:
-        player, error = await create_player(session, username, password)
+    limit = get_sign_in_limits().accounts
+    receipt = limit.take(conn.ip)
+    if receipt is None:
+        await _refuse_sign_up(conn)
+        return False
+    created = False
+    try:
+        async with get_database().session() as session:
+            player, error = await create_player(session, username, password)
+        created = player is not None
+    finally:
+        if not created:
+            limit.give_back(conn.ip, receipt)
 
     if player is None:
         await conn.send(formatter.error(error))

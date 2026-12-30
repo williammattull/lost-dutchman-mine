@@ -103,6 +103,7 @@ async def test_signup_holds_no_database_session_while_waiting(db_session, monkey
             self.answers = list(answers)
             self.sent = []
             self.state = ConnectionState.CONNECTED
+            self.ip = "127.0.0.1"
             self.player_id = self.character_id = self.username = None
 
         async def send(self, message, newline=True):

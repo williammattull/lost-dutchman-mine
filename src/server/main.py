@@ -5,8 +5,11 @@ import logging
 import os
 import signal
 import sys
+from typing import Optional
 
 from dotenv import load_dotenv
+
+from src.server.tls import TlsConfigError, TlsSettings, load_tls_settings
 
 # Load environment variables
 load_dotenv()
@@ -63,18 +66,16 @@ async def init_database() -> None:
     logging.getLogger(__name__).info("Database initialized")
 
 
-async def serve(host: str, port: int) -> None:
+async def serve(host: str, port: int, tls: Optional[TlsSettings] = None) -> None:
     """Initialize the database and run the game server until cancelled."""
     await init_database()
 
     from src.server.game_loop import run_server
 
     logger = logging.getLogger(__name__)
-    logger.info(f"Starting server on {host}:{port}")
-    logger.info("Connect using: telnet localhost 4000")
-    logger.info("Press Ctrl+C to stop")
+    logger.info("Starting server. Press Ctrl+C to stop")
 
-    await run_server(host, port)
+    await run_server(host, port, tls)
 
 
 async def cleanup() -> None:
@@ -107,6 +108,13 @@ def main() -> None:
     host = os.getenv("SERVER_HOST", "0.0.0.0")
     port = int(os.getenv("SERVER_PORT", "4000"))
 
+    # Never fall back to telnet alone when encryption was asked for
+    try:
+        tls = load_tls_settings()
+    except TlsConfigError as e:
+        logger.error(f"Not starting: {e}")
+        sys.exit(1)
+
     # Create event loop
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
@@ -120,16 +128,20 @@ def main() -> None:
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop, sig)
 
+    failed = False
     try:
-        loop.run_until_complete(serve(host, port))
+        loop.run_until_complete(serve(host, port, tls))
     except asyncio.CancelledError:
         pass  # Asked to stop
     except Exception as e:
         logger.exception(f"Server error: {e}")
+        failed = True
     finally:
         loop.run_until_complete(cleanup())
         loop.close()
         logger.info("Server stopped")
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

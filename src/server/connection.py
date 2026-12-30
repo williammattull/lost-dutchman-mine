@@ -59,6 +59,7 @@ class ClientConnection:
         # Get client address
         peername = writer.get_extra_info("peername")
         self.address = f"{peername[0]}:{peername[1]}" if peername else "unknown"
+        self.ip = peername[0] if peername else "unknown"
 
     async def send(self, message: str, newline: bool = True) -> None:
         """Queue a message for the client without waiting for it to be read.

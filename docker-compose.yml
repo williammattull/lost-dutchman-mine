@@ -2,7 +2,7 @@ services:
   game-server:
     build: .
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"  # this computer only: telnet isn't encrypted
     environment:
       - DATABASE_URL=postgresql://dutchman:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file, see README.md}@db:5432/lost_dutchman
       - REDIS_URL=redis://redis:6379/0

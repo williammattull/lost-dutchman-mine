@@ -31,7 +31,7 @@ Lost Dutchman Mine was a non-linear adventure/simulation game set in the 1860s A
 
 | Phase | Status | Main work left |
 |---|---|---|
-| 1. Foundation | ✅ Mostly done | Separate production settings |
+| 1. Foundation | ✅ Mostly done | Small items only |
 | 2. World | ✅ Mostly done | Bank decay or interest |
 | 3. Character | 🟡 Mostly done | **Burros**; a use for the shovel, rope and compass |
 | 4. Wilderness | ✅ Done | |
@@ -41,7 +41,7 @@ Lost Dutchman Mine was a non-linear adventure/simulation game set in the 1860s A
 | 8. Victory | 🟡 Mostly done | The mine's interior, spiders and rope |
 | 9. Multiplayer | 🟠 Started | Room-only `say`, whisper, trading, leaderboards, events |
 | 10. Polish | 🟠 Started | Balancing from playtests, a tutorial |
-| 11. Deployment | 🟠 Started | Automatic backups, monitoring, versioned migrations |
+| 11. Deployment | 🟠 Started | Monitoring, versioned migrations |
 
 **Suggested order from here:** playtest and adjust, then poker, burros, mine and cave interiors, and multiplayer. Move multiplayer up if several people will be playing soon.
 
@@ -80,7 +80,7 @@ Lost Dutchman Mine was a non-linear adventure/simulation game set in the 1860s A
 - [x] Set up Docker Compose with service definitions
 - [x] Configure PostgreSQL container with initial schema
 - [x] Implement basic logging infrastructure
-- [ ] Create development vs production configurations - *partly: only the development setup exists*
+- [x] Create development vs production configurations - *`docker-compose.yml` and `compose.prod.yaml`*
 
 ### 1.2 Core Server Architecture
 - [x] Implement TCP/Telnet server for client connections
@@ -477,14 +477,14 @@ Implement hostile NPCs:
 
 ### 11.1 Production Docker Setup
 - [ ] Create optimized production Dockerfiles
-- [ ] Configure production Docker Compose
+- [x] Configure production Docker Compose - *`compose.prod.yaml`, TLS only*
 - [x] Set up environment variable management - *in `.env`, including the database password*
 - [ ] Implement secrets management
 - [ ] Configure logging aggregation
 
 ### 11.2 Database Management
 - [ ] Create database migration system - *partly: existing worlds are upgraded at startup, with no versioning*
-- [ ] Implement backup/restore procedures - *partly: manual commands in the README*
+- [x] Implement backup/restore procedures - *`scripts/backup.sh`, with restore steps in `docs/deploy-digitalocean.md`*
 - [ ] Add database health monitoring - *partly: Docker checks that it is up*
 - [ ] Create admin tools for data management
 
