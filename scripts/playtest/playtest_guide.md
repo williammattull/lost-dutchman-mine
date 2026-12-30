@@ -142,7 +142,7 @@ Don't type `help` until you're truly stuck, and note the moment you do.
 
 ## If you're stuck
 
-- **Finding the river:** it runs roughly north to south through the middle of the map, but mountains break it up. Go `south` twice from the Town Square, step `east` or `west`, then head north. `survey` names the land on every side of you, and `wildmap` shows where you've been. If you're still looking after ten minutes, write that down, then run this outside the game to get the position of the river nearest the road to town:
+- **Finding the river:** Mr. Henderson gives directions when you buy a gold pan or fishing pole, or `talk` to him while carrying one. Jake does the same once you've taken his fish job. The river runs roughly north to south through the middle of the map, but mountains break it up. Go `south` twice from the Town Square, step `east` or `west`, then head north. `survey` names the land on every side of you, and `wildmap` shows where you've been. If you're still looking after ten minutes, write that down, then run this outside the game to get the position of the river nearest the road to town:
 
   ```bash
   docker compose exec db psql -U dutchman lost_dutchman -c "SELECT x_coord, y_coord FROM rooms WHERE terrain='river' ORDER BY abs(x_coord-25)+abs(y_coord-49) LIMIT 1"
