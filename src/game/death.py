@@ -47,7 +47,7 @@ class DeathResult:
         if self.stake_lost:
             text += (
                 "\nYour stake at the Lost Dutchman is lost! "
-                "You'll have to go back and CLAIM it again."
+                "You'll have to go back and claim it again."
             )
         return text
 

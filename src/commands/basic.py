@@ -10,10 +10,13 @@ from src.database.models import Character, Room, RoomExit
 from src.server.command_parser import registry, ParsedCommand
 from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter, Colors
+from src.commands import jobs as jobs_commands
+from src.game import jobs
 from src.game.claim import get_titles
 from src.game.inventory import get_inventory_manager
 from src.game.room import get_room_manager
 from src.game.time_system import get_game_time
+from src.game.hints import try_typing
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +24,10 @@ logger = logging.getLogger(__name__)
 @registry.command("look")
 async def cmd_look(conn: ClientConnection, cmd: ParsedCommand) -> None:
     """Look at the current room or an object."""
+    if cmd.verb == "look" and set(cmd.raw_args.lower().split()) & jobs_commands.BOARD_WORDS:
+        await jobs_commands.read_board(conn, cmd)
+        return
+
     db = get_database()
     room_manager = get_room_manager()
     game_time = get_game_time()
@@ -58,6 +65,20 @@ async def cmd_look(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send(formatter.color(game_time.get_description(), Colors.DIM))
         await conn.send("")
 
+        if room.id == jobs.BOARD_ROOM_ID:
+            await conn.send(
+                f"A notice board stands by the well, thick with papers. {try_typing('read board')}"
+            )
+            await conn.send("")
+
+        # Show who is here
+        people = await jobs.get_people(session, room.id)
+        if people:
+            names = ", ".join(person.name for person in people)
+            example = people[0].name.split()[-1]
+            await conn.send(f"You see: {names} {try_typing(f'talk {example}')}")
+            await conn.send("")
+
         # Show items on the ground
         ground = Counter()
         for item in await get_inventory_manager().get_room_items(session, room.id):
@@ -83,7 +104,7 @@ async def cmd_go(conn: ClientConnection, cmd: ParsedCommand) -> None:
     # Check if in combat
     combat_system = get_combat_system()
     if combat_system.is_in_combat(conn.character_id):
-        await conn.send("You can't leave while in combat! ATTACK or FLEE first.")
+        await conn.send(f"You can't leave while in combat! {try_typing('attack', 'flee')}")
         return
 
     if not cmd.noun:
@@ -163,7 +184,8 @@ async def cmd_go(conn: ClientConnection, cmd: ParsedCommand) -> None:
     # Check for random encounter in wilderness
     if dest_room and dest_room.room_type == "wilderness":
         game_time = get_game_time()
-        await check_for_encounter(conn, terrain or "desert", is_night=game_time.is_night)
+        if not await jobs_commands.travel_for_job(conn, terrain or "desert"):
+            await check_for_encounter(conn, terrain or "desert", is_night=game_time.is_night)
 
 
 @registry.command("enter")
@@ -402,6 +424,13 @@ async def cmd_help(conn: ClientConnection, cmd: ParsedCommand) -> None:
     await conn.send("  coordinates                      - Show your position")
     await conn.send("  wildmap                          - View explored wilderness")
     await conn.send("  exploration                      - Show exploration progress")
+    await conn.send("")
+    await conn.send("People and jobs:")
+    await conn.send("  read board, read <number>        - Read the notices in the Town Square")
+    await conn.send("  talk <person>                    - Talk to someone")
+    await conn.send("  accept                           - Take the job they offered")
+    await conn.send("  jobs                             - Check on your job")
+    await conn.send("  abandon                          - Give up your job")
     await conn.send("")
     await conn.send("The Lost Dutchman:")
     await conn.send("  list (at the Gazette)            - Hear rumors about the lost map")

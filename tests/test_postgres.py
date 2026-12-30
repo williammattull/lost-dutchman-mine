@@ -15,9 +15,13 @@ import pytest
 from sqlalchemy import delete, func, select
 
 from src.database.connection import Database
-from src.database.models import Character, CharacterInventory, MineClaim, Player, RoomNpc
+from src.database.models import (
+    Character, CharacterInventory, ItemDefinition, MineClaim, NpcDefinition, Player, RoomNpc,
+)
+from src.game import jobs
 from src.game.economy import EconomyManager
 from src.game.inventory import InventoryManager
+from src.game.jobs import JOB_ITEMS
 
 SERVER_URL = os.getenv("TEST_DATABASE_URL")
 SEED_SQL = (Path(__file__).parent.parent / "scripts" / "init_db.sql").read_text()
@@ -80,7 +84,7 @@ async def test_rerunning_the_script_keeps_shops_open(url, db):
         shop = await EconomyManager().get_shop(session, MERCANTILE)
         npcs = await session.scalar(select(func.count()).select_from(RoomNpc))
     assert shop.npc_name == "Mr. Henderson"
-    assert npcs == 9
+    assert npcs == 12
 
 
 async def test_duplicated_shopkeepers_are_tolerated_then_cleaned_up(url, db):
@@ -93,7 +97,7 @@ async def test_duplicated_shopkeepers_are_tolerated_then_cleaned_up(url, db):
     await run_sql(url, SEED_SQL)
 
     async with db.session() as session:
-        assert await session.scalar(select(func.count()).select_from(RoomNpc)) == 9
+        assert await session.scalar(select(func.count()).select_from(RoomNpc)) == 12
 
 
 async def test_a_second_identical_tool_can_be_bought(db):
@@ -131,6 +135,42 @@ async def test_startup_adds_claiming_to_an_old_database(url):
             # The hall of fame outlives the character
             await session.execute(delete(Character))
             assert await session.scalar(select(MineClaim.character_name)) == "Alice"
+    finally:
+        await database.close()
+
+
+async def test_startup_adds_the_notice_board_to_an_old_world(url):
+    await run_sql(url, """
+        DROP TABLE character_jobs;
+        DELETE FROM room_npcs WHERE npc_definition_id >= 14;
+        DELETE FROM npc_definitions WHERE id >= 14;
+        DELETE FROM item_definitions WHERE id IN (77, 78);
+    """)
+
+    async def snapshot(database):
+        async with database.session() as session:
+            people = await session.execute(
+                select(RoomNpc.room_id, NpcDefinition.name, NpcDefinition.dialogue,
+                       NpcDefinition.description)
+                .join(NpcDefinition).order_by(NpcDefinition.id))
+            items = await session.execute(
+                select(ItemDefinition.name, ItemDefinition.description, ItemDefinition.weight)
+                .where(ItemDefinition.id.in_(JOB_ITEMS)).order_by(ItemDefinition.id))
+            return people.all(), items.all()
+
+    database = Database(url)
+    try:
+        for _ in range(2):  # Safe to repeat at every startup
+            await database.init()
+            upgraded = await snapshot(database)
+            assert len(upgraded[0]) == 12 and len(upgraded[1]) == 2
+        await run_sql(url, SEED_SQL)
+        assert await snapshot(database) == upgraded
+
+        async with database.session() as session:
+            character = await add_character(session)
+            success, message = await jobs.accept(session, character, "parcel")
+            assert success, message
     finally:
         await database.close()
 

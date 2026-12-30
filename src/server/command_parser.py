@@ -76,6 +76,12 @@ COMMAND_ALIASES: dict[str, str] = {
     "stat": "status",
     "stats": "status",
     "sc": "score",
+
+    # Jobs
+    "ask": "talk",
+    "job": "jobs",
+    "quest": "jobs",
+    "quests": "jobs",
 }
 
 

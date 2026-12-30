@@ -14,6 +14,7 @@ from src.game.room import get_room_manager
 from src.game.survival import get_survival_system
 from src.game.death import apply_death
 from src.game.market import get_market_system
+from src.game.hints import try_typing
 from .connection import ClientConnection, ConnectionManager, ConnectionState
 from .command_parser import registry
 from .login_handler import handle_login_flow
@@ -28,6 +29,7 @@ import src.commands.activities  # noqa: F401
 import src.commands.combat  # noqa: F401
 import src.commands.rest  # noqa: F401
 import src.commands.quest  # noqa: F401
+import src.commands.jobs  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +87,7 @@ async def handle_client(
             # Execute command
             handled = await registry.execute(conn, line)
             if not handled:
-                await conn.send(f"I don't understand '{line}'. Type 'help' for commands.")
+                await conn.send(f"I don't understand '{line}'. {try_typing('help')}")
 
             # Check if disconnected by command
             if conn.state == ConnectionState.DISCONNECTED:

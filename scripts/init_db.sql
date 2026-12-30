@@ -42,6 +42,18 @@ CREATE TABLE IF NOT EXISTS characters (
 -- Upgrade existing databases. The game server also does this at startup.
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS claim_staked BOOLEAN NOT NULL DEFAULT FALSE;
 
+-- Progress on jobs from the notice board
+CREATE TABLE IF NOT EXISTS character_jobs (
+    id SERIAL PRIMARY KEY,
+    character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+    job_id VARCHAR(32) NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    progress INTEGER NOT NULL DEFAULT 0,
+    times_done INTEGER NOT NULL DEFAULT 0,
+    finished_at TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT unique_character_job UNIQUE (character_id, job_id)
+);
+
 -- Registered claims on the Lost Dutchman Mine: the hall of fame
 CREATE TABLE IF NOT EXISTS mine_claims (
     id SERIAL PRIMARY KEY,
@@ -534,6 +546,16 @@ ON CONFLICT (id) DO UPDATE SET
     base_price = EXCLUDED.base_price,
     is_stackable = EXCLUDED.is_stackable;
 
+-- Things carried for a job on the notice board
+INSERT INTO item_definitions (id, name, description, category, weight, base_price, is_stackable) VALUES
+(77, 'Henderson''s Parcel', 'A parcel of bottles wrapped in brown paper, addressed to Doc Morrison.', 'misc', 2.0, NULL, false),
+(78, 'Sealed Box', 'A small wooden box, nailed shut. Someone has drilled a row of tiny air holes in one side, and something inside is moving. The Sheriff might like a look at it.', 'misc', 2.0, NULL, false)
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name,
+    description = EXCLUDED.description,
+    category = EXCLUDED.category,
+    weight = EXCLUDED.weight;
+
 -- Medicine
 INSERT INTO item_definitions (id, name, description, category, weight, base_price, is_stackable) VALUES
 (80, 'Bandages', 'Clean cloth bandages for treating wounds.', 'misc', 0.2, 1.00, true),
@@ -636,7 +658,10 @@ INSERT INTO npc_definitions (id, name, description, npc_type, dialogue) VALUES
 ),
 (13, 'Bank Manager', 'A thin man in a crisp suit with a hawkish gaze.', 'friendly',
     'The Bank of Goldfield is at your service. Remember, deposits over 30 days are subject to storage fees.'
-)
+),
+(14, 'Red', 'A freight driver with a scar, a loud laugh and hair to match her name.', 'friendly', 'The road belongs to whoever is willing to fight for it.'),
+(15, 'Slim', 'A thin man in a new hat, leaning where he can watch the door.', 'friendly', 'Never seen you before in my life, friend.'),
+(16, 'Mr. Smith', 'A nervous man at the back table, with a small wooden box.', 'friendly', 'Smith. Just Smith.')
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
@@ -650,8 +675,11 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO room_npcs (room_id, npc_definition_id, is_alive, current_health) VALUES
 (2, 3, true, 100),   -- Bartender Jake in Saloon
 (2, 12, true, 100),  -- Dapper Dan in Saloon
+(2, 14, true, 100),  -- Red in Saloon
+(2, 16, true, 100),  -- Mr. Smith in Saloon
 (3, 1, true, 100),   -- Mr. Henderson in Mercantile
 (4, 2, true, 100),   -- Old Murphy in Livery
+(4, 15, true, 100),  -- Slim in Livery
 (5, 5, true, 100),   -- Assayer in Assay Office
 (6, 13, true, 100),  -- Bank Manager in Bank
 (7, 10, true, 100),  -- Sheriff in Sheriff's Office

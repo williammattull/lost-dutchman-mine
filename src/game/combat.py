@@ -45,6 +45,8 @@ class Enemy:
     is_wanted: bool = False
     poison_chance: int = 0  # 0-100, only for snakes
     criminal_id: Optional[int] = None  # Set when spawned from a wanted poster
+    job_id: Optional[str] = None  # Set when part of a trap from the notice board
+    followers: int = 0  # Enemies who step in, one by one, when this one falls
 
     def is_alive(self) -> bool:
         """Check if enemy is still alive."""

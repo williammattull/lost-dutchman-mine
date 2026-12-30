@@ -23,9 +23,10 @@ Sources: `src/`, `scripts/init_db.sql` (seed data), `PROJECT_PLAN.md`. Numbers w
 13. [Combat](#13-combat)
 14. [Bounty System](#14-bounty-system)
 15. [The Lost Dutchman](#15-the-lost-dutchman)
-16. [Not Implemented](#16-not-implemented)
-17. [Known Bugs and Inconsistencies](#17-known-bugs-and-inconsistencies)
-18. [Improvement Opportunities](#18-improvement-opportunities)
+16. [Notice Board and Jobs](#16-notice-board-and-jobs)
+17. [Not Implemented](#17-not-implemented)
+18. [Known Bugs and Inconsistencies](#18-known-bugs-and-inconsistencies)
+19. [Improvement Opportunities](#19-improvement-opportunities)
 
 ---
 
@@ -45,6 +46,7 @@ Sources: `src/`, `scripts/init_db.sql` (seed data), `PROJECT_PLAN.md`. Numbers w
 | Burros | Not implemented |
 | Poker (Dapper Dan) | Not implemented |
 | Map pieces, claiming the Lost Dutchman, victory, hall of fame | Implemented |
+| Notice board, talking to townsfolk, jobs | Implemented |
 | Multiplayer (chat, trade, leaderboards) | Only global `say`/`shout`/`who` |
 
 `PROJECT_PLAN.md` only checks off Phase 4. It is out of date: much of Phases 3, 5 and 6 is built.
@@ -336,9 +338,12 @@ Water: only the single river and the oases. There are no wells.
 | Combat | `attack` (`kill`, `k`, `fight`), `flee` (`run`) |
 | Bounty and health | `wanted`, `bounty`, `effects`, `cure` |
 | Resting | `rest` (`sleep`), `camp` |
+| Jobs | `read board`, `read <number>`, `talk <person>` (`ask`), `accept`, `jobs` (`quests`), `abandon` |
 | Lost Dutchman | `search`, `read map`, `claim`, `fame` |
 | Social | `say` (`'`, `"`), `shout`: both reach **all players**, not just the room |
 | System | `quit` (`q`) |
+
+Suggestions to players follow one style (`src/game/hints.py`): `(try typing: READ BOARD)` for a command that works right here, and `hint: ...` for any other advice. What characters say aloud is left alone.
 
 Notes:
 - `eq` (equipment) and `sc` (score) are aliased but have no handler.
@@ -520,7 +525,7 @@ The assayer pays the **current price**, which drifts around these base prices. T
 
 - `assay` (alone), `assay all` and `assay everything` sell **all** ore.
 - `assay <name>` sells the **whole stack** of every ore matching the name. There is no partial sale command.
-- **[STUB]** Claim registration is not implemented.
+- Claims on the Lost Dutchman are registered here too (see [The Lost Dutchman](#15-the-lost-dutchman)).
 
 ### Tool wear
 
@@ -635,7 +640,31 @@ A new world uses `WILDERNESS_SEED`, or a random seed if it isn't set. Existing w
 
 ---
 
-## 16. Not Implemented
+## 16. Notice Board and Jobs
+
+(`src/game/jobs.py`, `src/commands/jobs.py`.)
+
+`read board` in the Town Square lists nine notices and `read <number>` shows one. Notices name someone in town; `talk <person>` hears them out, `accept` takes the job just offered, `jobs` shows progress and `abandon` gives it up. `look` now lists the people in a room.
+
+Each character has one job at a time, saved in `character_jobs`.
+
+| Job | Giver | Goal | Pay |
+|---|---|---|---|
+| Bandits | Red, Saloon | Beat 3 bandits. While hunting, each desert or road step has an extra 15% chance of one | $45 |
+| Parcel | Mr. Henderson | Carry it to Doc Morrison | $8 |
+| Fish | Bartender Jake | Bring 3 raw fish | $12 |
+| Shortcut (trap) | Slim, Livery | Two 30-health bandits, one after the other | $18 |
+| Box (trap) | Mr. Smith, Saloon | A rattlesnake | $8, or $12 for taking the box to the Sheriff instead |
+
+Honest jobs can be repeated 24 real minutes (one game day) after they are paid.
+
+Traps warn on the first wilderness step and spring on the second. They can be abandoned before that. A sprung trap is over for good, whether the player wins, flees, dies or disconnects, and only winning pays.
+
+Items carried for a job can't be dropped or sold.
+
+---
+
+## 17. Not Implemented
 
 | Feature | Status |
 |---|---|
@@ -651,7 +680,7 @@ A new world uses `WILDERNESS_SEED`, or a random seed if it isn't set. Existing w
 
 ---
 
-## 17. Known Bugs and Inconsistencies
+## 18. Known Bugs and Inconsistencies
 
 ### Fixed in the `fix/id-mismatches-and-core-bugs` branch
 - Hard-coded item and room IDs now match `scripts/init_db.sql` (revolver 20, ammo 25, Assay Office room 5, Sheriff room 7, Doctor room 9, Antivenom 81, Snake Meat 36). `tests/test_seed_data_ids.py` fails if they drift again.
@@ -677,7 +706,7 @@ Re-run `scripts/init_db.sql` on an existing database to add item 76.
 
 ---
 
-## 18. Improvement Opportunities
+## 19. Improvement Opportunities
 
 A starting list for the gameplay discussion. Each is grounded in the gaps above.
 

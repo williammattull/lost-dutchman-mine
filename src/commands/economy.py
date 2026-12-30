@@ -13,6 +13,7 @@ from src.server.output_formatter import formatter
 from src.game import quest
 from src.game.economy import get_economy_manager
 from src.game.inventory import get_inventory_manager
+from src.game.hints import try_typing
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ def parse_quantity(raw_args: str, allow_all: bool = False):
 async def cmd_buy(conn: ClientConnection, cmd: ParsedCommand) -> None:
     """Buy an item from a shop."""
     if not cmd.raw_args:
-        await conn.send("Buy what? Use 'list' to see available items.")
+        await conn.send(f"Buy what? {try_typing('list')}")
         return
 
     item_name, quantity = parse_quantity(cmd.raw_args)

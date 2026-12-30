@@ -10,12 +10,14 @@ from src.database.models import Character, ItemDefinition, CharacterInventory, R
 from src.server.command_parser import registry, ParsedCommand
 from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter, Colors
+from src.game.jobs import JOB_ITEMS
 from src.game.inventory import get_inventory_manager, ItemCategory
 from src.game.survival import get_survival_system
 from src.game.room import get_room_manager
 from src.game import water as water_system
 from src.game.combat import get_combat_system
 from src.game.status_effects import get_status_system, StatusEffectType
+from src.game.hints import hint, try_typing
 
 logger = logging.getLogger(__name__)
 
@@ -163,6 +165,10 @@ async def cmd_drop(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         if not target_item:
             await conn.send(f"You don't have '{cmd.raw_args}'.")
+            return
+
+        if target_item.definition_id in JOB_ITEMS:
+            await conn.send(f"Someone is counting on that. To give up the job {try_typing('abandon')}")
             return
 
         # Remove from inventory and add to room
@@ -392,7 +398,7 @@ async def _load_canteens(session, character_id: int) -> list:
 async def cmd_fill(conn: ClientConnection, cmd: ParsedCommand) -> None:
     """Fill your canteen at a river, oasis, the town well or the saloon."""
     if get_combat_system().is_in_combat(conn.character_id):
-        await conn.send("You can't do that in the middle of a fight! ATTACK or FLEE.")
+        await conn.send(f"You can't do that in the middle of a fight! {try_typing('attack', 'flee')}")
         return
 
     db = get_database()
@@ -411,8 +417,8 @@ async def cmd_fill(conn: ClientConnection, cmd: ParsedCommand) -> None:
         source = water_system.get_water_source(room)
         if source is None:
             await conn.send(
-                "There's no water here. Try a river, an oasis, "
-                "the town well or the saloon."
+                "There's no water here.\n"
+                + hint("try a river, an oasis, the town well or the saloon.")
             )
             return
 
@@ -474,7 +480,10 @@ async def cmd_drink(conn: ClientConnection, cmd: ParsedCommand) -> None:
         if not cmd.raw_args:
             canteens = await _load_canteens(session, character.id)
             if not canteens:
-                await conn.send("You don't have a canteen. Try 'drink <item>' for other drinks.")
+                await conn.send(
+                    "You don't have a canteen.\n"
+                    + hint("Mr. Henderson sells them. For other drinks, drink and the drink's name.")
+                )
                 return
 
             if character.thirst >= 100:
@@ -484,8 +493,8 @@ async def cmd_drink(conn: ClientConnection, cmd: ParsedCommand) -> None:
             canteen = water_system.pick_canteen(canteens)
             if canteen is None:
                 await conn.send(
-                    "Your canteen is empty. FILL it at a river, an oasis, "
-                    "the town well or the saloon."
+                    "Your canteen is empty.\n"
+                    + hint("fill it at a river, an oasis, the town well or the saloon.")
                 )
                 return
 
@@ -618,19 +627,19 @@ async def cmd_use(conn: ClientConnection, cmd: ParsedCommand) -> None:
             return
 
         elif target_item.category in (ItemCategory.TOOL, ItemCategory.WEAPON):
-            await conn.send(f"Use 'equip {target_item.name}' to ready this item.")
+            await conn.send(f"You need to ready that first. {try_typing(f'equip {target_item.name}')}")
             return
 
         elif target_item.category == ItemCategory.FOOD:
-            await conn.send(f"Use 'eat {target_item.name}' to consume this.")
+            await conn.send(f"That's food. {try_typing(f'eat {target_item.name}')}")
             return
 
         elif target_item.category == ItemCategory.MAP:
-            await conn.send("Use 'read map' to study it.")
+            await conn.send(f"It's for reading. {try_typing('read map')}")
             return
 
         elif target_item.category == ItemCategory.DRINK:
-            await conn.send(f"Use 'drink {target_item.name}' to consume this.")
+            await conn.send(f"That's a drink. {try_typing(f'drink {target_item.name}')}")
             return
 
         else:

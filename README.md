@@ -47,6 +47,10 @@ If you don't have telnet:
 
 Others on your network can join with your computer's IP address in place of `localhost`. Telnet isn't encrypted, so don't reuse a password that matters, and think twice before opening port 4000 to the internet.
 
+### First steps
+
+Type `read board` in the Town Square. The notices offer advice, paid work and a few lies. `talk` to the person a notice names, `accept` the job if you like the sound of it, and check it with `jobs`.
+
 ### Finding the mine
 
 1. Visit the Goldfield Gazette and type `list` to hear rumors about the four map pieces.
@@ -124,4 +128,5 @@ The `src` folder is shared with the container, so after changing code you only n
 - `src/`: the game server
 - `scripts/init_db.sql`: the database tables, town, items and characters
 - `tests/`: the automated tests
+- [docs/game-design.md](docs/game-design.md): what the game should feel like, and why
 - [PROJECT_PLAN.md](PROJECT_PLAN.md): the roadmap

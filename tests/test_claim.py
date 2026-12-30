@@ -155,7 +155,7 @@ async def test_guidance_away_from_the_mine(db_session, players, move):
     await alice.type("claim")
     assert "already here" in await alice.type("claim")
     await move(alice, TOWN_SQUARE)
-    assert "Get to the Assay Office" in await alice.type("claim")
+    assert "hint: get to the Assay Office" in await alice.type("claim")
 
 
 async def test_registering_needs_the_deed(db_session, players, move):

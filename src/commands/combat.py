@@ -2,6 +2,7 @@
 
 import logging
 from decimal import Decimal
+from typing import Optional
 from sqlalchemy import select
 
 from src.database.connection import get_database
@@ -9,13 +10,28 @@ from src.database.models import Character, CharacterInventory, ItemDefinition, R
 from src.server.command_parser import registry, ParsedCommand
 from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter, Colors
-from src.game.combat import get_combat_system, EnemyType
+from src.game.combat import get_combat_system, Enemy, EnemyType
 from src.game.status_effects import get_status_system, StatusEffectType
 from src.game.bounty import get_bounty_system
 from src.game.death import apply_death
-from src.game import quest
+from src.game import jobs, quest
+from src.game.hints import try_typing
 
 logger = logging.getLogger(__name__)
+
+
+async def announce_combat(conn: ClientConnection, enemy: Enemy, intro: Optional[str] = None) -> None:
+    """Start a fight and tell the player, with their own intro if given."""
+    message = get_combat_system().start_combat(conn.character_id, enemy)
+
+    await conn.send("")
+    await conn.send(formatter.color("═" * 40, Colors.RED))
+    await conn.send(formatter.color("! COMBAT !", Colors.RED))
+    await conn.send(formatter.color("═" * 40, Colors.RED))
+    await conn.send("")
+    await conn.send(intro or message)
+    await conn.send("")
+    await conn.send(try_typing("attack", "flee"))
 
 
 async def check_for_encounter(conn: ClientConnection, terrain: str, is_night: bool = False) -> bool:
@@ -49,7 +65,7 @@ async def check_for_encounter(conn: ClientConnection, terrain: str, is_night: bo
         await conn.send("")
         await conn.send(message)
         await conn.send("")
-        await conn.send("Commands: ATTACK, FLEE")
+        await conn.send(try_typing("attack", "flee"))
         return True
 
     # Check for regular encounter
@@ -61,16 +77,7 @@ async def check_for_encounter(conn: ClientConnection, terrain: str, is_night: bo
             is_wanted = combat_system.rng.random() < 0.2  # 20% chance to be wanted
 
         enemy = combat_system.create_enemy(enemy_type, is_wanted=is_wanted)
-        message = combat_system.start_combat(conn.character_id, enemy)
-
-        await conn.send("")
-        await conn.send(formatter.color("═" * 40, Colors.RED))
-        await conn.send(formatter.color("! COMBAT !", Colors.RED))
-        await conn.send(formatter.color("═" * 40, Colors.RED))
-        await conn.send("")
-        await conn.send(message)
-        await conn.send("")
-        await conn.send("Commands: ATTACK, FLEE")
+        await announce_combat(conn, enemy)
         return True
 
     return False
@@ -176,6 +183,7 @@ async def cmd_attack(conn: ClientConnection, cmd: ParsedCommand) -> None:
         )
 
         # Perform attack
+        enemy = combat_system.get_combat_state(conn.character_id)["enemy"]
         result = combat_system.player_attack(
             conn.character_id,
             has_revolver=has_revolver,
@@ -230,6 +238,7 @@ async def cmd_attack(conn: ClientConnection, cmd: ParsedCommand) -> None:
         # Record captured outlaws so the bounty can be collected at the sheriff
         if result.enemy_defeated:
             _record_capture(conn.character_id, result)
+            job_event = await jobs.record_victory(session, character, enemy, combat_system)
 
         # Defeat: end combat and wake the player up at the doctor's office
         if character.health <= 0 and not result.enemy_defeated:
@@ -249,10 +258,14 @@ async def cmd_attack(conn: ClientConnection, cmd: ParsedCommand) -> None:
     elif result.enemy_defeated:
         await conn.send("")
         await conn.send(formatter.color("Victory!", Colors.GREEN))
+        if job_event.enemy:
+            await announce_combat(conn, job_event.enemy, intro=job_event.message)
+        elif job_event.message:
+            await conn.send(formatter.color(job_event.message, Colors.YELLOW))
 
     elif combat_system.is_in_combat(conn.character_id):
         await conn.send("")
-        await conn.send("Commands: ATTACK, FLEE")
+        await conn.send(try_typing("attack", "flee"))
 
 
 @registry.command("kill")
@@ -320,7 +333,7 @@ async def cmd_flee(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send(formatter.color("You have been defeated!", Colors.RED))
     elif combat_system.is_in_combat(conn.character_id):
         await conn.send("")
-        await conn.send("Commands: ATTACK, FLEE")
+        await conn.send(try_typing("attack", "flee"))
 
 
 @registry.command("run")
@@ -431,7 +444,7 @@ async def cmd_bounty(conn: ClientConnection, cmd: ParsedCommand) -> None:
                     ))
             else:
                 await conn.send("")
-                await conn.send("Type 'bounty collect' to collect your reward.")
+                await conn.send(try_typing("bounty collect"))
         else:
             await conn.send("")
             await conn.send("Visit the Sheriff's Office to collect your bounties.")
@@ -565,14 +578,14 @@ async def cmd_cure(conn: ClientConnection, cmd: ParsedCommand) -> None:
             for treatment, cost in treatments:
                 await conn.send(f"  {treatment.title()}: ${cost}")
             await conn.send(f"\nTotal: ${total_cost}")
-            await conn.send("\nType 'cure all' to receive treatment.")
+            await conn.send(f"\n{try_typing('cure all')}")
             return
 
         # Not at doctor, no antivenom
         await conn.send("")
         if poison_effect:
             if antivenom:
-                await conn.send("You have antivenom. Type 'cure poison' to use it.")
+                await conn.send(f"You have antivenom. {try_typing('cure poison')}")
             else:
                 await conn.send("You're poisoned! Find antivenom or see the doctor.")
         if wound_effect:

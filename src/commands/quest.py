@@ -4,11 +4,13 @@ import logging
 
 from sqlalchemy import select
 
+from src.commands.jobs import read_board, wants_board
 from src.database.connection import get_database
 from src.database.models import Character
 from src.game import claim, quest
 from src.game.combat import get_combat_system
 from src.game.wilderness import get_wilderness_manager
+from src.game.hints import hint, try_typing
 from src.server.command_parser import ParsedCommand, registry
 from src.server.connection import ClientConnection
 from src.server.output_formatter import Colors, formatter
@@ -23,9 +25,12 @@ async def _load_character(session, character_id: int):
 
 @registry.command("read")
 async def cmd_read(conn: ClientConnection, cmd: ParsedCommand) -> None:
-    """Study the pieces of the Lost Dutchman map."""
+    """Read the notice board, or study the pieces of the Lost Dutchman map."""
+    if wants_board(cmd):
+        await read_board(conn, cmd)
+        return
     if "map" not in cmd.raw_args.lower() and "piece" not in cmd.raw_args.lower():
-        await conn.send("Read what? Try READ MAP.")
+        await conn.send(f"Read what? {try_typing('read map', 'read board')}")
         return
 
     async with get_database().session() as session:
@@ -37,9 +42,9 @@ async def cmd_read(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
     if not pieces:
         await conn.send(
-            "You don't have any pieces of the Lost Dutchman map. Miss Wells at the "
-            "Gazette knows the old stories; type LIST in her office. "
-            "(MAP shows the town, WILDMAP the wilderness.)"
+            "You don't have any pieces of the Lost Dutchman map.\n"
+            + hint("Miss Wells at the Gazette knows the old stories.")
+            + f"\nFor a map of the town or the wilderness {try_typing('map', 'wildmap')}"
         )
         return
 
@@ -56,7 +61,7 @@ async def cmd_read(conn: ClientConnection, cmd: ParsedCommand) -> None:
 async def cmd_search(conn: ClientConnection, cmd: ParsedCommand) -> None:
     """Search a landmark for something hidden."""
     if get_combat_system().is_in_combat(conn.character_id):
-        await conn.send("You can't do that in the middle of a fight! ATTACK or FLEE.")
+        await conn.send(f"You can't do that in the middle of a fight! {try_typing('attack', 'flee')}")
         return
 
     wilderness = get_wilderness_manager()
@@ -69,7 +74,7 @@ async def cmd_search(conn: ClientConnection, cmd: ParsedCommand) -> None:
         position = wilderness.get_coords_for_room_id(character.current_room_id)
         cell = wilderness.get_cell(*position) if position else None
         if not quest.is_searchable(cell):
-            await conn.send("There's nothing worth searching here. Try the wilderness landmarks.")
+            await conn.send("There's nothing worth searching here.\n" + hint("try the wilderness landmarks."))
             return
         if quest.PIECE_SW in await quest.get_pieces(session, character.id):
             await conn.send("You've already found what the landmarks were hiding.")
@@ -94,7 +99,7 @@ async def cmd_search(conn: ClientConnection, cmd: ParsedCommand) -> None:
 async def cmd_claim(conn: ClientConnection, cmd: ParsedCommand) -> None:
     """Stake the Lost Dutchman Mine, or register the stake in town."""
     if get_combat_system().is_in_combat(conn.character_id):
-        await conn.send("You can't do that in the middle of a fight! ATTACK or FLEE.")
+        await conn.send(f"You can't do that in the middle of a fight! {try_typing('attack', 'flee')}")
         return
 
     wilderness = get_wilderness_manager()
@@ -134,8 +139,8 @@ async def _celebrate(conn: ClientConnection, name: str, result: claim.ClaimResul
         await conn.send("So many died looking for it. You are the very first to bring back proof.")
     else:
         await conn.send(f"You are prospector number {result.rank} to conquer the Superstitions.")
-    await conn.send("Your name is in the hall of fame (type FAME). The desert is still out there,")
-    await conn.send("and the gold is still in the rock: keep playing as long as you like.")
+    await conn.send(f"Your name is in the hall of fame. {try_typing('fame')}")
+    await conn.send("The gold is still in the rock, so keep playing as long as you like.")
 
     news = (
         f"The church bells ring in Goldfield! {name} is the first to find and claim "
