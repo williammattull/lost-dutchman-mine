@@ -19,10 +19,11 @@ from src.database.models import (
 )
 from src.game import jobs
 from src.game.combat import EnemyType, reset_combat_system
+from src.game.directions import describe_river
 from src.game.hints import hint, try_typing
 from src.game.wilderness import WildernessManager
 from src.server.command_parser import registry
-from src.world_gen.map_generator import MapGenerator
+from src.world_gen.map_generator import MapGenerator, TerrainType
 
 SEED_SQL = (Path(__file__).parent.parent / "scripts" / "init_db.sql").read_text()
 SQUARE, SALOON, MERCANTILE, LIVERY, SHERIFFS, DOCS, ROAD = 1, 2, 3, 4, 7, 9, 10
@@ -390,6 +391,61 @@ async def test_no_job_means_a_quiet_walk(alice):
     event = await jobs.travel(alice.session, await alice.character(), "desert", combat,
                               rng=random.Random(1))
     assert event.message is None and event.enemy is None
+
+
+# --- Names and directions -------------------------------------------------
+
+
+@pytest.mark.parametrize("name, found", [
+    ("miss wells", True), ("wells", True), ("sarah", True), ("miss sarah wells", True),
+    ("mis wel", True), ("", False), ("miss jones", False), ("jake", False),
+])
+def test_part_of_a_name_is_enough(name, found):
+    wells = NpcDefinition(name="Miss Sarah Wells")
+    assert (jobs.find_person([wells], name) is wells) is found
+
+
+def test_every_word_of_a_name_counts():
+    people = [NpcDefinition(name="Mr. Henderson"), NpcDefinition(name="Mr. Smith")]
+    assert jobs.find_person(people, "mr smith") is people[1]
+    assert jobs.find_person(people, "mr. smith") is people[1]
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_directions_lead_to_the_river(seed):
+    wilderness = MapGenerator(seed=seed).generate()
+    text = describe_river(wilderness)
+    x, y = wilderness.entry_point
+    step = {"east": (x + 1, y), "west": (x - 1, y)}[re.search(r"Set off (\w+)\.", text)[1]]
+    assert wilderness.cells[step].is_passable
+
+    offset = re.search(r"river is (.*) of there", text)[1]
+    moves = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
+    for count, way in re.findall(r"(\d+) (\w+)", offset):
+        x, y = x + int(count) * moves[way][0], y + int(count) * moves[way][1]
+    assert wilderness.cells[(x, y)].terrain == TerrainType.RIVER
+
+
+async def test_the_way_to_the_river(alice):
+    river = describe_river()
+    assert "river is" in river
+    await alice.at(MERCANTILE)
+    assert river not in await alice.type("talk henderson")
+    alice.session.add(ItemDefinition(id=4, name="Fishing Pole", category="tool"))
+    await alice.give(4)
+    text = await alice.type("talk henderson")
+    assert river in text and text.endswith("(try typing: ACCEPT)")
+
+    await alice.at(SALOON)
+    assert river not in await alice.type("talk jake")
+    assert river in await alice.type("accept")
+    assert river in await alice.type("talk jake")
+
+
+async def test_no_map_no_directions(alice, monkeypatch):
+    monkeypatch.setattr("src.game.wilderness._wilderness_manager", WildernessManager())
+    assert describe_river() is None
+    await alice.take(SALOON, "jake")
 
 
 # --- Suggestions -----------------------------------------------------------

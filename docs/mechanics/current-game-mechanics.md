@@ -662,6 +662,8 @@ Traps warn on the first wilderness step and spring on the second. They can be ab
 
 Items carried for a job can't be dropped or sold.
 
+**Directions to the river** (`src/game/directions.py`): Mr. Henderson gives them when you buy a Gold Pan or Fishing Pole, or talk to him while carrying one, and Jake gives them with his fish job. They follow the shortest walkable route on this world's map.
+
 ---
 
 ## 17. Not Implemented

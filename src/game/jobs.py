@@ -25,6 +25,7 @@ from src.database.models import (
     Character, CharacterInventory, CharacterJob, NpcDefinition, RoomNpc,
 )
 from src.game.combat import CombatSystem, Enemy, EnemyType
+from src.game.directions import describe_river
 from src.game.inventory import get_inventory_manager
 from src.game.hints import hint, try_typing
 
@@ -46,6 +47,7 @@ RAW_FISH = 37
 PARCEL = 77
 SEALED_BOX = 78
 JOB_ITEMS = {PARCEL, SEALED_BOX}
+RIVER_GEAR = {1, 4}  # Gold Pan and Fishing Pole
 
 # Job statuses
 ACTIVE = "active"
@@ -367,7 +369,8 @@ async def accept(session: AsyncSession, character: Character, job_id: str) -> Tu
     record.progress = 0
     record.finished_at = None
     await session.flush()
-    return True, f"You take the job. {job.briefing}\nTo check on it {try_typing('jobs')}"
+    directions = _jake_directions() if job_id == "fish" else ""
+    return True, f"You take the job. {job.briefing}{directions}\nTo check on it {try_typing('jobs')}"
 
 
 async def abandon(session: AsyncSession, character: Character) -> str:
@@ -421,11 +424,14 @@ async def get_people(session: AsyncSession, room_id: int) -> List[NpcDefinition]
 
 
 def find_person(people: List[NpcDefinition], name: str) -> Optional[NpcDefinition]:
-    """The first person with a name, or part of one, starting with ``name``."""
-    name = name.lower().strip()
+    """The first person whose name has every word of ``name``, in full or in part.
+
+    So Miss Sarah Wells answers to "wells", "sarah" and "miss wells".
+    """
+    words = name.lower().split()
     for person in people:
-        full = person.name.lower()
-        if name and (full.startswith(name) or any(w.startswith(name) for w in full.split())):
+        parts = person.name.lower().split()
+        if words and all(any(part.startswith(word) for part in parts) for word in words):
             return person
     return None
 
@@ -435,6 +441,30 @@ async def talk(session: AsyncSession, character: Character, person: NpcDefinitio
 
     The caller commits.
     """
+    result = await _talk(session, character, person)
+    if person.id == HENDERSON and await _has_river_gear(session, character.id):
+        directions = henderson_directions()
+        if directions:
+            result.text = f"{directions}\n{result.text}"
+    return result
+
+
+async def _has_river_gear(session: AsyncSession, character_id: int) -> bool:
+    return any([await _count(session, character_id, item) for item in sorted(RIVER_GEAR)])
+
+
+def henderson_directions() -> Optional[str]:
+    """What Mr. Henderson tells anyone with a gold pan or a fishing pole."""
+    river = describe_river()
+    return f'Mr. Henderson nods at your gear. "You\'ll be wanting the river. {river}"' if river else None
+
+
+def _jake_directions() -> str:
+    river = describe_river()
+    return f'\n"{river}"' if river else ""
+
+
+async def _talk(session: AsyncSession, character: Character, person: NpcDefinition) -> Talk:
     records = await get_records(session, character.id)
     active = next((r for r in records.values() if r.status == ACTIVE), None)
     if active:
@@ -488,7 +518,8 @@ async def _talk_about_active(
         await _take(session, character.id, RAW_FISH, FISH_WANTED)
         return _pay(character, record)
     goal = job.goal.format(progress=await _progress(session, record))
-    return f'"Not done yet?" asks {person.name}.\n{goal}'
+    directions = _jake_directions() if job.id == "fish" else ""
+    return f'"Not done yet?" asks {person.name}.{directions}\n{goal}'
 
 
 # --- Out in the desert -----------------------------------------------------

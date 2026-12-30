@@ -10,7 +10,7 @@ from src.database.models import Character, ItemDefinition
 from src.server.command_parser import registry, ParsedCommand
 from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter
-from src.game import quest
+from src.game import jobs, quest
 from src.game.economy import get_economy_manager
 from src.game.inventory import get_inventory_manager
 from src.game.hints import try_typing
@@ -105,6 +105,10 @@ async def cmd_buy(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         if success:
             await conn.send(f"Money remaining: ${character.money:.2f}")
+            if target_item.definition_id in jobs.RIVER_GEAR:
+                directions = jobs.henderson_directions()
+                if directions:
+                    await conn.send(directions)
 
 
 @registry.command("sell")
