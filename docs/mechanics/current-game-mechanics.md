@@ -525,7 +525,7 @@ The assayer pays the **current price**, which drifts around these base prices. T
 
 - `assay` (alone), `assay all` and `assay everything` sell **all** ore.
 - `assay <name>` sells the **whole stack** of every ore matching the name. There is no partial sale command.
-- **[STUB]** Claim registration is not implemented.
+- Claims on the Lost Dutchman are registered here too (see [The Lost Dutchman](#15-the-lost-dutchman)).
 
 ### Tool wear
 

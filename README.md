@@ -128,4 +128,5 @@ The `src` folder is shared with the container, so after changing code you only n
 - `src/`: the game server
 - `scripts/init_db.sql`: the database tables, town, items and characters
 - `tests/`: the automated tests
+- [docs/game-design.md](docs/game-design.md): what the game should feel like, and why
 - [PROJECT_PLAN.md](PROJECT_PLAN.md): the roadmap
