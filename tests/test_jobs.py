@@ -1,6 +1,7 @@
 """The notice board: reading it, talking to people, and the jobs behind it."""
 
 import random
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -18,6 +19,7 @@ from src.database.models import (
 )
 from src.game import jobs
 from src.game.combat import EnemyType, reset_combat_system
+from src.game.hints import hint, try_typing
 from src.game.wilderness import WildernessManager
 from src.server.command_parser import registry
 from src.world_gen.map_generator import MapGenerator
@@ -65,7 +67,7 @@ class Alice:
 
     async def take(self, room_id, person):
         await self.at(room_id)
-        assert "ACCEPT" in await self.type(f"talk {person}")
+        assert "(try typing: ACCEPT)" in await self.type(f"talk {person}")
         assert "You take the job" in await self.type("accept")
 
 
@@ -133,10 +135,10 @@ async def beat_enemy(alice):
 
 
 async def test_the_square_points_to_the_board_and_look_shows_people(alice):
-    assert "READ BOARD" in await alice.type("look")
+    assert "thick with papers. (try typing: READ BOARD)" in await alice.type("look")
     await alice.at(SALOON)
     text = await alice.type("look")
-    assert "You see: Bartender Jake, Dapper Dan, Red, Mr. Smith" in text
+    assert "You see: Bartender Jake, Dapper Dan, Red, Mr. Smith (try typing: TALK JAKE)" in text
     assert "READ BOARD" not in text
 
 
@@ -184,11 +186,11 @@ async def test_talking_to_nobody_in_particular(alice):
 
 async def test_accept_only_takes_what_was_just_offered_here(alice):
     await alice.at(SALOON)
-    assert "TALK to someone" in await alice.type("accept")
+    assert "talk to someone" in await alice.type("accept")
     await alice.type("talk red")
-    assert "TALK to someone" in await alice.type("accept smith")
+    assert "talk to someone" in await alice.type("accept smith")
     await alice.at(LIVERY)
-    assert "TALK to someone" in await alice.type("accept")
+    assert "talk to someone" in await alice.type("accept")
     assert await alice.job("bandits") is None
 
 
@@ -279,7 +281,7 @@ async def test_honest_jobs_come_back_after_a_day(alice):
     await alice.type("talk doc")
     await alice.at(MERCANTILE)
     assert "tomorrow" in await alice.type("talk henderson")
-    assert "TALK to someone" in await alice.type("accept")
+    assert "talk to someone" in await alice.type("accept")
 
     (await alice.job("parcel")).finished_at = (
         datetime.now(timezone.utc) - jobs.REPEAT_DELAY - timedelta(seconds=1))
@@ -299,7 +301,7 @@ async def test_traps_warn_first_and_can_be_left(alice, room, person, job_id):
     await alice.take(room, person)
     await alice.at(ROAD)
 
-    assert "could still turn back" in await alice.type("go south")
+    assert "hint: you can still turn back" in await alice.type("go south")
     assert current_enemy() is None
     await alice.type("go north")
     assert current_enemy() is None
@@ -322,7 +324,7 @@ async def test_beating_the_ambush(alice):
     assert current_enemy().max_health == jobs.AMBUSHER_HEALTH
 
     text = await beat_enemy(alice)
-    assert "second bandit" in text and "ATTACK, FLEE" in text
+    assert "second bandit" in text and "(try typing: ATTACK or FLEE)" in text
     text = await beat_enemy(alice)
     assert "+$18.00" in text and current_enemy() is None
 
@@ -382,3 +384,32 @@ async def test_no_job_means_a_quiet_walk(alice):
     event = await jobs.travel(alice.session, await alice.character(), "desert", combat,
                               rng=random.Random(1))
     assert event.message is None and event.enemy is None
+
+
+# --- Suggestions -----------------------------------------------------------
+
+
+def test_suggestion_style():
+    assert try_typing("read board") == "(try typing: READ BOARD)"
+    assert try_typing("attack", "flee") == "(try typing: ATTACK or FLEE)"
+    assert try_typing("a", "b", "c") == "(try typing: A, B or C)"
+    assert hint("mind the snakes.") == "hint: mind the snakes."
+
+
+@pytest.mark.parametrize("room, person", [(room, name) for _, name, room in PEOPLE])
+async def test_the_suggested_name_works(alice, room, person):
+    """TALK and the last word of a name always finds that person."""
+    await alice.at(room)
+    people = await jobs.get_people(alice.session, room)
+    assert jobs.find_person(people, person.split()[-1]).name == person
+
+
+def test_no_suggestions_in_the_old_styles():
+    old = re.compile(r"""\b(?:[Tt]ype|Use|Try) (?:'|[A-Z]{3,}\b)|Commands: |ATTACK or FLEE""")
+    source = Path(__file__).parent.parent / "src"
+    found = [
+        f"{path.name}: {line.strip()}"
+        for path in source.rglob("*.py") if path.name != "hints.py"
+        for line in path.read_text().splitlines() if old.search(line)
+    ]
+    assert found == []

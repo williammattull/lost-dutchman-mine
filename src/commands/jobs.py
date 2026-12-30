@@ -10,6 +10,7 @@ from src.database.connection import get_database
 from src.database.models import Character
 from src.game import jobs, quest
 from src.game.combat import get_combat_system
+from src.game.hints import hint, try_typing
 from src.server.command_parser import ParsedCommand, registry
 from src.server.connection import ClientConnection
 from src.server.output_formatter import Colors, formatter
@@ -28,7 +29,7 @@ async def _load_character(session, character_id: int) -> Optional[Character]:
 
 async def _refuse_in_combat(conn: ClientConnection) -> bool:
     if get_combat_system().is_in_combat(conn.character_id):
-        await conn.send("You can't do that in the middle of a fight! ATTACK or FLEE.")
+        await conn.send(f"You can't do that in the middle of a fight! {try_typing('attack', 'flee')}")
         return True
     return False
 
@@ -138,7 +139,10 @@ async def cmd_accept(conn: ClientConnection, cmd: ParsedCommand) -> None:
             if success:
                 conn.job_offer = None
 
-    await conn.send(message or "Nobody has offered you that. TALK to someone about a job first.")
+    message = message or (
+        "Nobody has offered you that.\n" + hint("talk to someone about a job first.")
+    )
+    await conn.send(message)
 
 
 @registry.command("jobs")

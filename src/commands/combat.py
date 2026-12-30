@@ -15,6 +15,7 @@ from src.game.status_effects import get_status_system, StatusEffectType
 from src.game.bounty import get_bounty_system
 from src.game.death import apply_death
 from src.game import jobs, quest
+from src.game.hints import try_typing
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +31,7 @@ async def announce_combat(conn: ClientConnection, enemy: Enemy, intro: Optional[
     await conn.send("")
     await conn.send(intro or message)
     await conn.send("")
-    await conn.send("Commands: ATTACK, FLEE")
+    await conn.send(try_typing("attack", "flee"))
 
 
 async def check_for_encounter(conn: ClientConnection, terrain: str, is_night: bool = False) -> bool:
@@ -64,7 +65,7 @@ async def check_for_encounter(conn: ClientConnection, terrain: str, is_night: bo
         await conn.send("")
         await conn.send(message)
         await conn.send("")
-        await conn.send("Commands: ATTACK, FLEE")
+        await conn.send(try_typing("attack", "flee"))
         return True
 
     # Check for regular encounter
@@ -264,7 +265,7 @@ async def cmd_attack(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
     elif combat_system.is_in_combat(conn.character_id):
         await conn.send("")
-        await conn.send("Commands: ATTACK, FLEE")
+        await conn.send(try_typing("attack", "flee"))
 
 
 @registry.command("kill")
@@ -332,7 +333,7 @@ async def cmd_flee(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send(formatter.color("You have been defeated!", Colors.RED))
     elif combat_system.is_in_combat(conn.character_id):
         await conn.send("")
-        await conn.send("Commands: ATTACK, FLEE")
+        await conn.send(try_typing("attack", "flee"))
 
 
 @registry.command("run")
@@ -443,7 +444,7 @@ async def cmd_bounty(conn: ClientConnection, cmd: ParsedCommand) -> None:
                     ))
             else:
                 await conn.send("")
-                await conn.send("Type 'bounty collect' to collect your reward.")
+                await conn.send(try_typing("bounty collect"))
         else:
             await conn.send("")
             await conn.send("Visit the Sheriff's Office to collect your bounties.")
@@ -577,14 +578,14 @@ async def cmd_cure(conn: ClientConnection, cmd: ParsedCommand) -> None:
             for treatment, cost in treatments:
                 await conn.send(f"  {treatment.title()}: ${cost}")
             await conn.send(f"\nTotal: ${total_cost}")
-            await conn.send("\nType 'cure all' to receive treatment.")
+            await conn.send(f"\n{try_typing('cure all')}")
             return
 
         # Not at doctor, no antivenom
         await conn.send("")
         if poison_effect:
             if antivenom:
-                await conn.send("You have antivenom. Type 'cure poison' to use it.")
+                await conn.send(f"You have antivenom. {try_typing('cure poison')}")
             else:
                 await conn.send("You're poisoned! Find antivenom or see the doctor.")
         if wound_effect:

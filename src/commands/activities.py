@@ -16,6 +16,7 @@ from src.game.wilderness import get_wilderness_manager
 from src.game.time_system import get_game_time
 from src.game.death import apply_death
 from src.game import quest
+from src.game.hints import hint, try_typing
 from src.activities.panning import get_panning_system
 from src.activities.mining import get_mining_system
 from src.activities.fishing import get_fishing_system
@@ -84,8 +85,8 @@ async def cmd_pan(conn: ClientConnection, cmd: ParsedCommand) -> None:
         if result.spot_picked_over:
             await conn.send(
                 formatter.color(
-                    "This spot is getting picked over. Try somewhere upstream or "
-                    "downstream, or come back later.",
+                    "This spot is getting picked over.\n"
+                    + hint("try somewhere upstream or downstream, or come back later."),
                     Colors.YELLOW,
                 )
             )
@@ -297,8 +298,8 @@ async def cmd_appraise(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send("")
         await conn.send(f"Total value: ${total:.2f}")
         await conn.send("")
-        await conn.send("Prices change through the day. Type 'prices' to see the market.")
-        await conn.send("Type 'assay' or 'assay all' to sell your ore.")
+        await conn.send(f"Prices change through the day. {try_typing('prices')}")
+        await conn.send(f"To sell your ore {try_typing('assay', 'assay all')}")
 
 
 @registry.command("prices")

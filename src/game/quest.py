@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.database.models import CharacterInventory
 from src.world_gen.map_generator import MapGenerator, WildernessCell, WildernessMap
 
+from src.game.hints import hint, try_typing
+
 # Item definition IDs, see scripts/init_db.sql
 PIECE_NE = 60
 PIECE_NW = 61
@@ -105,8 +107,8 @@ async def give_piece(
         f"({found} of {len(ALL_PIECES)}) "
     )
     if found == len(ALL_PIECES):
-        return message + "The map to the Lost Dutchman is complete! READ MAP to study it."
-    return message + "READ MAP to study it."
+        message += "The map to the Lost Dutchman is complete! "
+    return message + try_typing("read map")
 
 
 # --- Clues -----------------------------------------------------------------
@@ -212,10 +214,9 @@ def describe_map(
     ]
     if pieces == ALL_PIECES:
         lines += ["", describe_mine_position(wilderness, position),
-                  "WILDMAP now shows the mark too."]
+                  f"The mark is on your wilderness map too. {try_typing('wildmap')}"]
     else:
-        lines += ["", "Miss Wells at the Gazette may know where to find more. "
-                      "Type LIST in her office."]
+        lines += ["", hint("Miss Wells at the Gazette may know where to find more.")]
     return lines
 
 
@@ -234,7 +235,7 @@ def describe_gazette(pieces: Set[int]) -> List[str]:
     return [
         '"Three pieces! Then this one belongs with them. My paper paid good money for it."',
         f"    Map Piece (NW)            ${GAZETTE_PRICE}",
-        "Type BUY MAP PIECE.",
+        try_typing("buy map piece"),
     ]
 
 

@@ -15,6 +15,8 @@ from .auth import (
 )
 from .output_formatter import formatter
 
+from src.game.hints import hint, try_typing
+
 logger = logging.getLogger(__name__)
 
 # ASCII art banner
@@ -218,7 +220,8 @@ async def handle_registration(conn: ClientConnection) -> bool:
 
     await conn.send("")
     await conn.send(formatter.success(f"Welcome to Goldfield, {character.name}!"))
-    await conn.send("Type 'help' for a list of commands.")
+    await conn.send(f"For a list of commands {try_typing('help')}")
+    await conn.send(hint("new in town? Start with the notice board in the Town Square."))
     await conn.send("")
 
     return True

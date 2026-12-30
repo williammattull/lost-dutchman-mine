@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database.models import Character, CharacterInventory, MineClaim
 from src.game import quest
+from src.game.hints import hint, try_typing
 
 DEED_ID = 73
 ASSAY_OFFICE_ROOM_ID = 5
@@ -55,14 +56,15 @@ async def make_claim(
 ) -> ClaimResult:
     """Stake or register the claim, or explain the next step. The caller commits."""
     if await has_won(session, character.id):
-        return ClaimResult("The Lost Dutchman Mine is already yours. Type FAME to see your name.")
+        return ClaimResult(f"The Lost Dutchman Mine is already yours. {try_typing('fame')}")
     if at_mine:
         return await _stake(session, character)
     if character.current_room_id == ASSAY_OFFICE_ROOM_ID:
         return await _register(session, character)
     if character.claim_staked:
         return ClaimResult(
-            "Your stake is in the ground. Get to the Assay Office alive and CLAIM it there."
+            "Your stake is in the ground.\n"
+            + hint("get to the Assay Office alive and claim it there.")
         )
     return ClaimResult("There's nothing here to claim. Only the Lost Dutchman Mine is worth a deed.")
 
@@ -77,13 +79,14 @@ async def _stake(session: AsyncSession, character: Character) -> ClaimResult:
         )
     if await _get_deed(session, character.id) is None:
         return ClaimResult(
-            "You need a mining claim deed to stake this. The Assay Office sells them."
+            "You need a mining claim deed to stake this.\n" + hint("the Assay Office sells them.")
         )
 
     character.claim_staked = True
     return ClaimResult(
         "You hammer your stake into the rock and mark the spot on the deed. Now get back to "
-        "the Assay Office and CLAIM it there. If you die first, the stake is lost!",
+        "the Assay Office alive!\n"
+        + hint("claim it again at the Assay Office. If you die first, the stake is lost."),
         staked=True,
     )
 

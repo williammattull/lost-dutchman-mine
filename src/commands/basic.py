@@ -16,6 +16,7 @@ from src.game.claim import get_titles
 from src.game.inventory import get_inventory_manager
 from src.game.room import get_room_manager
 from src.game.time_system import get_game_time
+from src.game.hints import try_typing
 
 logger = logging.getLogger(__name__)
 
@@ -65,13 +66,17 @@ async def cmd_look(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send("")
 
         if room.id == jobs.BOARD_ROOM_ID:
-            await conn.send("A notice board stands by the well, thick with papers. (READ BOARD)")
+            await conn.send(
+                f"A notice board stands by the well, thick with papers. {try_typing('read board')}"
+            )
             await conn.send("")
 
         # Show who is here
         people = await jobs.get_people(session, room.id)
         if people:
-            await conn.send(f"You see: {', '.join(person.name for person in people)}")
+            names = ", ".join(person.name for person in people)
+            example = people[0].name.split()[-1]
+            await conn.send(f"You see: {names} {try_typing(f'talk {example}')}")
             await conn.send("")
 
         # Show items on the ground
@@ -99,7 +104,7 @@ async def cmd_go(conn: ClientConnection, cmd: ParsedCommand) -> None:
     # Check if in combat
     combat_system = get_combat_system()
     if combat_system.is_in_combat(conn.character_id):
-        await conn.send("You can't leave while in combat! ATTACK or FLEE first.")
+        await conn.send(f"You can't leave while in combat! {try_typing('attack', 'flee')}")
         return
 
     if not cmd.noun:

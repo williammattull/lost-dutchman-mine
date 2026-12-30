@@ -26,6 +26,7 @@ from src.database.models import (
 )
 from src.game.combat import CombatSystem, Enemy, EnemyType
 from src.game.inventory import get_inventory_manager
+from src.game.hints import hint, try_typing
 
 BOARD_ROOM_ID = 1
 
@@ -62,6 +63,8 @@ BANDIT_TERRAIN = {"desert", "road"}
 AMBUSH_SIZE = 2
 AMBUSHER_HEALTH = 30
 SHERIFF_REWARD = Decimal("12.00")
+
+TURN_BACK = hint("you can still turn back and abandon the job.")
 
 
 @dataclass(frozen=True)
@@ -104,7 +107,7 @@ JOBS: Dict[str, Job] = {job.id: job for job in [
             '"His office is off the east side of the square. From here, go north past the '
             'Assay Office and the Bank, east past the Sheriff and the Gazette, then south."'
         ),
-        goal="Take the parcel to Doc Morrison and TALK DOC.",
+        goal="Take the parcel to Doc Morrison's office and talk to him.",
         paid='Doc Morrison checks every bottle. "Not one broken. Good work."',
         item=PARCEL,
     ),
@@ -222,7 +225,7 @@ def describe_board(gone: Set[str]) -> List[str]:
     for number, notice in enumerate(NOTICES, start=1):
         headline = "(torn down)" if notice.job in gone else notice.headline
         lines.append(f"  {number}. {headline}")
-    return lines + ["", "Type READ and a number to read one, such as READ 1."]
+    return lines + ["", try_typing("read 1")]
 
 
 # --- Progress --------------------------------------------------------------
@@ -317,7 +320,7 @@ async def describe_jobs(session: AsyncSession, character_id: int) -> List[str]:
         job = JOBS[job_id]
         if record.status == ACTIVE:
             goal = job.goal.format(progress=await _progress(session, record))
-            lines += [f"Current job: {job.title}", f"  {goal}", "  (ABANDON gives it up.)"]
+            lines += [f"Current job: {job.title}", f"  {goal}", f"  To give it up {try_typing('abandon')}"]
         elif record.status == SPRUNG:
             past.append(f"  {job.title}: it was a trap, and it got the better of you")
         elif record.times_done:
@@ -325,7 +328,7 @@ async def describe_jobs(session: AsyncSession, character_id: int) -> List[str]:
             times = f" x{record.times_done}" if record.times_done > 1 else ""
             past.append(f"  {job.title}: {note}{times}")
     if not lines:
-        lines.append("You have no job. READ BOARD in the Town Square to find one.")
+        lines += ["You have no job.", hint("the notice board in the Town Square is the place to find one.")]
     if past:
         lines += ["", "Behind you:", *past]
     return lines
@@ -342,7 +345,7 @@ async def accept(session: AsyncSession, character: Character, job_id: str) -> Tu
     if active:
         return False, (
             f"You already have a job: {JOBS[active.job_id].title}. "
-            "Finish it or ABANDON it first."
+            f"Finish it or give it up first. {try_typing('jobs', 'abandon')}"
         )
     record = records.get(job_id)
     if _is_resting(record) or (job.is_trap and record and record.status in (DONE, SPRUNG)):
@@ -359,7 +362,7 @@ async def accept(session: AsyncSession, character: Character, job_id: str) -> Tu
     record.progress = 0
     record.finished_at = None
     await session.flush()
-    return True, f"You take the job. {job.briefing}\nType JOBS to check on it."
+    return True, f"You take the job. {job.briefing}\nTo check on it {try_typing('jobs')}"
 
 
 async def abandon(session: AsyncSession, character: Character) -> str:
@@ -441,8 +444,8 @@ async def talk(session: AsyncSession, character: Character, person: NpcDefinitio
             return Talk(f"{person.name} goes pale at the sight of you, and remembers somewhere to be.")
         if not _is_resting(record):
             if active:
-                return Talk(f"{job.pitch}\n(You already have a job. Finish it or ABANDON it first.)")
-            return Talk(f"{job.pitch}\nType ACCEPT to take the job.", offer=job.id)
+                return Talk(f"{job.pitch}\nYou already have a job. Finish it or give it up first. {try_typing('jobs', 'abandon')}")
+            return Talk(f"{job.pitch}\n{try_typing('accept')}", offer=job.id)
         return Talk(f'"Good work before," says {person.name}. "Ask me again tomorrow."')
 
     if person.id in SMALL_TALK:
@@ -531,11 +534,11 @@ async def travel(
         if job.id == "shortcut":
             return Travel(
                 "A red rag flutters on a bush. The boot prints beside it are fresh. Two men, "
-                "and they all lead behind the rocks ahead. You could still turn back."
+                "and they all lead behind the rocks ahead.\n" + TURN_BACK
             )
         return Travel(
             "Something inside the box shifts its weight, and you hear a dry, papery rattle. "
-            "There's no one waiting out here. You could still turn back. EXAMINE BOX?"
+            f"There's no one waiting out here. {try_typing('examine box')}\n" + TURN_BACK
         )
 
     _finish(record, SPRUNG)

@@ -13,6 +13,7 @@ from src.game.combat import get_combat_system
 from src.game.room import get_room_manager
 from src.game.status_effects import StatusEffectType, get_status_system
 from src.game.time_system import get_game_time
+from src.game.hints import hint, try_typing
 from src.server.command_parser import ParsedCommand, registry
 from src.server.connection import ClientConnection
 from src.server.output_formatter import Colors, formatter
@@ -29,7 +30,7 @@ async def _load_character(session, character_id: int):
 async def cmd_rest(conn: ClientConnection, cmd: ParsedCommand) -> None:
     """Rent a bed at the saloon for a full night's rest."""
     if get_combat_system().is_in_combat(conn.character_id):
-        await conn.send("You can't rest in the middle of a fight! ATTACK or FLEE.")
+        await conn.send(f"You can't rest in the middle of a fight! {try_typing('attack', 'flee')}")
         return
 
     db = get_database()
@@ -41,8 +42,8 @@ async def cmd_rest(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         if character.current_room_id != rest.REST_ROOM_ID:
             await conn.send(
-                "You can rent a bed at the Dusty Nugget Saloon, "
-                "or CAMP out in the wilderness."
+                "There's nowhere to sleep here.\n"
+                + hint("rent a bed at the Dusty Nugget Saloon, or camp out in the wilderness.")
             )
             return
 
@@ -73,7 +74,7 @@ async def cmd_sleep(conn: ClientConnection, cmd: ParsedCommand) -> None:
 async def cmd_camp(conn: ClientConnection, cmd: ParsedCommand) -> None:
     """Make camp in the wilderness: free, slow, interruptible and risky."""
     if get_combat_system().is_in_combat(conn.character_id):
-        await conn.send("You can't make camp in the middle of a fight! ATTACK or FLEE.")
+        await conn.send(f"You can't make camp in the middle of a fight! {try_typing('attack', 'flee')}")
         return
 
     db = get_database()
@@ -88,7 +89,10 @@ async def cmd_camp(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         room = await room_manager.get_room(session, character.current_room_id)
         if not room or room.room_type != "wilderness":
-            await conn.send("You can only make camp out in the wilderness. Use REST in town.")
+            await conn.send(
+                "You can only make camp out in the wilderness.\n"
+                + hint("in town, rest at the Dusty Nugget Saloon.")
+            )
             return
 
         if not rest.needs_rest(character):

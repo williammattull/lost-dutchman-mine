@@ -343,6 +343,8 @@ Water: only the single river and the oases. There are no wells.
 | Social | `say` (`'`, `"`), `shout`: both reach **all players**, not just the room |
 | System | `quit` (`q`) |
 
+Suggestions to players follow one style (`src/game/hints.py`): `(try typing: READ BOARD)` for a command that works right here, and `hint: ...` for any other advice. What characters say aloud is left alone.
+
 Notes:
 - `eq` (equipment) and `sc` (score) are aliased but have no handler.
 - `buy` and `sell` take a quantity of 1-99: `buy jerky 5`, `buy 5 jerky`, `sell raw fish 3`, or `sell raw fish all`. With no quantity they trade one. You cannot sell more than you hold.
