@@ -123,7 +123,7 @@ These come from the mechanics document, at normal ore prices and before the cost
 ## 6. Open questions
 
 **For playtesting to answer**
-1. **Do jobs pay enough?** Probably not. Red pays $20 for three fights and Mr. Henderson pays $3 for a delivery, while one attempt at panning averages almost $5.
+1. **Do jobs pay enough?** They were raised to compete with panning, which averages almost $5 an attempt: $45 for Red's bandits, $8 for the parcel and $12 for the fish. Do players now choose them, or rely on them too much?
 2. Is the ambush fair? In a simulation, a healthy player with the starting knife won about 78% of the time.
 3. How long does it really take to find each map piece?
 4. Do hunger and thirst create decisions, or just chores?

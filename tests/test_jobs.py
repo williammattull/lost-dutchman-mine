@@ -206,6 +206,12 @@ async def test_one_job_at_a_time(alice):
     await alice.take(SALOON, "jake")
 
 
+@pytest.mark.parametrize("job_id", ["bandits", "parcel", "fish"])
+def test_honest_people_pay_what_they_say(job_id):
+    job = jobs.JOBS[job_id]
+    assert f"${job.pay:.0f}" in job.pitch
+
+
 # --- Honest jobs -----------------------------------------------------------
 
 
@@ -215,8 +221,8 @@ async def test_parcel(alice):
     assert "Not done yet" in await alice.type("talk henderson")
 
     await alice.at(DOCS)
-    assert "+$3.00" in await alice.type("talk doc")
-    assert (await alice.character()).money == Decimal("53.00")
+    assert "+$8.00" in await alice.type("talk doc")
+    assert (await alice.character()).money == Decimal("58.00")
     assert await jobs._count(alice.session, 1, jobs.PARCEL) == 0
     assert "Howdy." in await alice.type("talk doc")
     assert "Behind you" in await alice.type("jobs")
@@ -244,7 +250,7 @@ async def test_fish(alice):
     assert "2 in your pack" in await alice.type("talk jake")
     await alice.give(jobs.RAW_FISH, 2)
 
-    assert "+$6.00" in await alice.type("talk jake")
+    assert "+$12.00" in await alice.type("talk jake")
     assert await jobs._count(alice.session, 1, jobs.RAW_FISH) == 1
 
 
@@ -259,8 +265,8 @@ async def test_bandit_hunt(alice, monkeypatch):
     await alice.at(ROAD)
     assert "COMBAT" not in await alice.type("go south")
     await alice.at(SALOON)
-    assert "+$20.00" in await alice.type("talk red")
-    assert (await alice.character()).money == Decimal("70.00")
+    assert "+$45.00" in await alice.type("talk red")
+    assert (await alice.character()).money == Decimal("95.00")
 
 
 async def test_only_bandits_count_and_only_on_the_job(alice):

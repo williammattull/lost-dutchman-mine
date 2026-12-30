@@ -650,9 +650,9 @@ Each character has one job at a time, saved in `character_jobs`.
 
 | Job | Giver | Goal | Pay |
 |---|---|---|---|
-| Bandits | Red, Saloon | Beat 3 bandits. While hunting, each desert or road step has an extra 15% chance of one | $20 |
-| Parcel | Mr. Henderson | Carry it to Doc Morrison | $3 |
-| Fish | Bartender Jake | Bring 3 raw fish | $6 |
+| Bandits | Red, Saloon | Beat 3 bandits. While hunting, each desert or road step has an extra 15% chance of one | $45 |
+| Parcel | Mr. Henderson | Carry it to Doc Morrison | $8 |
+| Fish | Bartender Jake | Bring 3 raw fish | $12 |
 | Shortcut (trap) | Slim, Livery | Two 30-health bandits, one after the other | $18 |
 | Box (trap) | Mr. Smith, Saloon | A rattlesnake | $8, or $12 for taking the box to the Sheriff instead |
 

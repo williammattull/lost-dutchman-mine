@@ -56,6 +56,11 @@ SPRUNG = "sprung"  # A trap went off and the player hasn't beaten it
 # One game day. Real time, because the game clock restarts with the server.
 REPEAT_DELAY = timedelta(minutes=24)
 
+# Pay for honest jobs, meant to compete with panning (about $4.80 an attempt)
+BANDIT_PAY = Decimal("45.00")
+PARCEL_PAY = Decimal("8.00")
+FISH_PAY = Decimal("12.00")
+
 BANDITS_WANTED = 3
 FISH_WANTED = 3
 BANDIT_HUNT_CHANCE = 0.15  # Extra chance per step of meeting a bandit for Red
@@ -84,10 +89,10 @@ class Job:
 
 JOBS: Dict[str, Job] = {job.id: job for job in [
     Job(
-        id="bandits", title="Hunt bandits for Red", giver=RED, pay=Decimal("20.00"),
+        id="bandits", title="Hunt bandits for Red", giver=RED, pay=BANDIT_PAY,
         pitch=(
             "Red puts down her glass. \"Bandits hit my freight wagon twice this month. "
-            f"Put {BANDITS_WANTED} of them in the ground and there's $20 in it for you, on "
+            f"Put {BANDITS_WANTED} of them in the ground and there's ${BANDIT_PAY:.0f} in it for you, on "
             'top of any bounty. Bring a gun if you can get one, and bandages if you can\'t."'
         ),
         briefing=(
@@ -98,10 +103,10 @@ JOBS: Dict[str, Job] = {job.id: job for job in [
         paid='Red counts out your money. "The road feels safer already."',
     ),
     Job(
-        id="parcel", title="Deliver Mr. Henderson's parcel", giver=HENDERSON, pay=Decimal("3.00"),
+        id="parcel", title="Deliver Mr. Henderson's parcel", giver=HENDERSON, pay=PARCEL_PAY,
         pitch=(
             'Mr. Henderson peers over his spectacles. "I have a parcel of bottles for Doc '
-            'Morrison and nobody to mind the store. The Doc will give you $3 at the door."'
+            f'Morrison and nobody to mind the store. The Doc will give you ${PARCEL_PAY:.0f} at the door."'
         ),
         briefing=(
             '"His office is off the east side of the square. From here, go north past the '
@@ -112,10 +117,10 @@ JOBS: Dict[str, Job] = {job.id: job for job in [
         item=PARCEL,
     ),
     Job(
-        id="fish", title="Bring Bartender Jake fish", giver=JAKE, pay=Decimal("6.00"),
+        id="fish", title="Bring Bartender Jake fish", giver=JAKE, pay=FISH_PAY,
         pitch=(
             'Jake leans over the bar. "Everybody laughs at my spelling, but the offer\'s real. '
-            f"The cook has promised a fish supper. {FISH_WANTED} raw fish, $6. That's better than "
+            f"The cook has promised a fish supper. {FISH_WANTED} raw fish, ${FISH_PAY:.0f}. That's better than "
             'Henderson pays."'
         ),
         briefing=(
