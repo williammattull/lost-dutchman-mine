@@ -31,7 +31,7 @@ Lost Dutchman Mine was a non-linear adventure/simulation game set in the 1860s A
 
 | Phase | Status | Main work left |
 |---|---|---|
-| 1. Foundation | ✅ Mostly done | Small items only |
+| 1. Foundation | ✅ Done | |
 | 2. World | ✅ Mostly done | Bank decay or interest |
 | 3. Character | 🟡 Mostly done | **Burros**; a use for the shovel, rope and compass |
 | 4. Wilderness | ✅ Done | |
