@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from src.database.connection import get_database
 from src.database.models import Character
+from src.game.advice import add_advice
 from src.game.time_system import get_game_time
 from src.game.room import get_room_manager
 from src.game.survival import get_survival_system
@@ -157,6 +158,8 @@ async def survival_tick() -> None:
             died, messages = survival.apply_stat_decay(
                 character, terrain, weather_thirst_mult=weather_mult
             )
+
+            messages = await add_advice(session, character, messages)
 
             # Process status effects (poison, wounds, etc.)
             effect_results = status_system.process_tick(conn.character_id)

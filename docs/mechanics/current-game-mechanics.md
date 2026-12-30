@@ -156,7 +156,7 @@ Applied on every move, using the **destination** terrain.
 - Mountain elevation does not add to the cost. The generator's formula is dead code.
 
 ### Warning thresholds
-Warnings fire when a stat crosses 50, 25 or 10 (for fatigue, the inverted value `100 - fatigue`). Levels: Critical <= 10, Danger <= 25, Low <= 50, Fair <= 75, Good > 75.
+Warnings fire when a stat crosses 50, 25 or 10 (for fatigue, the inverted value `100 - fatigue`). Levels: Critical <= 10, Danger <= 25, Low <= 50, Fair <= 75, Good > 75. Hunger and thirst warnings also suggest what to do, based on what the character carries (`src/game/advice.py`).
 
 ### Restoring stats
 | Stat | How |
@@ -405,7 +405,7 @@ Water (+25, free, never stocked), Sarsaparilla $0.50 (+20), Coffee $0.25 (+15), 
 
 New and existing canteens start **full**.
 
-**`drink`** (no argument) takes one drink from the first canteen that has water. It is refused when the canteen is empty, or when thirst is already 100 (the water is kept).
+**`drink`** (also `drink water`, `drink from canteen` and `use canteen`) takes one drink from the first canteen that has water. It is refused when the canteen is empty, or when thirst is already 100 (the water is kept).
 
 **`fill`** (alias `refill`) tops up every canteen you carry:
 

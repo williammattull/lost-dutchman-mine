@@ -11,7 +11,9 @@ from sqlalchemy import select
 from src.commands import inventory as inventory_commands
 from src.database.models import Character, CharacterInventory, ItemDefinition, Player
 from src.game import water
+from src.game.advice import add_advice
 from src.game.combat import CombatSystem, EnemyType
+from src.game.survival import get_survival_system
 from src.game.status_effects import StatusEffectSystem, StatusEffectType
 from src.server.command_parser import ParsedCommand
 
@@ -247,6 +249,39 @@ class TestDrinkCommand:
         assert (await the_character(world.session)).thirst == 75
         assert conn.said("5 drinks left")
 
+    @pytest.mark.parametrize("words", [
+        "water", "canteen", "Canteen", "from canteen", "from my canteen", "water from the canteen",
+    ])
+    async def test_other_ways_to_say_it(self, world, words):
+        """A player with a full canteen once nearly died of thirst typing these."""
+        for command, verb in (
+            (inventory_commands.cmd_drink, "drink"), (inventory_commands.cmd_use, "use"),
+        ):
+            character = await the_character(world.session)
+            character.thirst = 50
+            await world.session.commit()
+            conn = FakeConn()
+            await command(conn, cmd(verb, words))
+            assert conn.said("drink from your canteen")
+            assert (await the_character(world.session)).thirst == 75
+        assert (await the_canteen(world.session)).water == 4
+
+    async def test_a_drink_by_name_leaves_the_canteen_alone(self, world):
+        world.session.add(ItemDefinition(
+            id=42, name="Sarsaparilla", category="drink", thirst_restore=20, is_stackable=True))
+        world.session.add(ItemDefinition(id=82, name="Healing Tonic", category="misc"))
+        world.session.add_all([
+            CharacterInventory(character_id=CHARACTER_ID, item_definition_id=i) for i in (42, 82)])
+        await world.session.commit()
+        conn = FakeConn()
+
+        await inventory_commands.cmd_drink(conn, cmd("drink", "sarsaparilla"))
+        await inventory_commands.cmd_drink(conn, cmd("drink", "healing tonic"))
+
+        assert conn.said("drink the Sarsaparilla")
+        assert conn.said("(try typing: USE HEALING TONIC)")
+        assert (await the_canteen(world.session)).water is None
+
     async def test_empty_canteen_refuses(self, world):
         (await the_canteen(world.session)).water = 0
         await world.session.commit()
@@ -396,3 +431,44 @@ class TestInventoryDisplay:
         await inventory_commands.cmd_inventory(conn, cmd("inventory"))
 
         assert conn.said("4/6 drinks")
+
+
+class TestWarnings:
+    """Hunger and thirst warnings say what to do with what you carry."""
+
+    async def advice(self, world, **stats):
+        character = await the_character(world.session)
+        character.thirst, character.hunger = stats.get("thirst", 100), stats.get("hunger", 100)
+        survival = get_survival_system()
+        messages = [survival.get_thirst_status(character.thirst).message,
+                    survival.get_hunger_status(character.hunger).message]
+        return "\n".join(await add_advice(world.session, character, messages))
+
+    async def test_water_in_the_canteen(self, world):
+        text = await self.advice(world, thirst=5)
+        assert "dying of thirst! (try typing: DRINK)" in text
+
+    async def test_empty_canteen(self, world):
+        (await the_canteen(world.session)).water = 0
+        await world.session.commit()
+        assert "dying of thirst!\nhint: fill your canteen" in await self.advice(world, thirst=5)
+
+    async def test_no_canteen(self, world):
+        await world.session.delete(await the_canteen(world.session))
+        await world.session.commit()
+        assert "hint: Mr. Henderson sells canteens" in await self.advice(world, thirst=5)
+
+    async def test_food(self, world):
+        assert "starving!\nhint: Mr. Henderson sells food" in await self.advice(world, hunger=5)
+        world.session.add(ItemDefinition(
+            id=30, name="Beef Jerky", category="food", hunger_restore=15, is_stackable=True))
+        world.session.add(CharacterInventory(character_id=CHARACTER_ID, item_definition_id=30))
+        await world.session.commit()
+        assert "starving! (try typing: EAT BEEF JERKY)" in await self.advice(world, hunger=5)
+        conn = FakeConn()
+        await inventory_commands.cmd_eat(conn, cmd("eat"))
+        assert conn.said("(try typing: EAT BEEF JERKY)")
+
+    async def test_other_messages_are_left_alone(self, world):
+        character = await the_character(world.session)
+        assert await add_advice(world.session, character, ["You wade."]) == ["You wade."]

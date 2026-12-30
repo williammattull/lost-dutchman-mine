@@ -330,10 +330,6 @@ async def cmd_unequip(conn: ClientConnection, cmd: ParsedCommand) -> None:
 @registry.command("eat")
 async def cmd_eat(conn: ClientConnection, cmd: ParsedCommand) -> None:
     """Eat a food item."""
-    if not cmd.raw_args:
-        await conn.send("Eat what?")
-        return
-
     item_name = cmd.raw_args.lower()
 
     db = get_database()
@@ -353,6 +349,11 @@ async def cmd_eat(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         # Load inventory
         inventory = await inv_manager.load_inventory(session, character.id)
+        if not item_name:
+            food = next((i for i in inventory.items if i.category == ItemCategory.FOOD), None)
+            suggestion = try_typing(f"eat {food.name}") if food else "You have no food."
+            await conn.send(f"Eat what? {suggestion}")
+            return
         target_item = inventory.get_item_by_name(item_name)
 
         if not target_item:
@@ -455,6 +456,62 @@ async def cmd_refill(conn: ClientConnection, cmd: ParsedCommand) -> None:
     await cmd_fill(conn, cmd)
 
 
+CANTEEN_WORDS = {"water", "canteen", "large"}
+CANTEEN_FILLERS = {"from", "of", "out", "the", "my", "a", "some"}
+
+
+def _means_canteen(text: str) -> bool:
+    """True for DRINK on its own, DRINK WATER, DRINK FROM MY CANTEEN and so on."""
+    words = set(text.lower().split()) - CANTEEN_FILLERS
+    return words <= CANTEEN_WORDS
+
+
+async def _drink_from_canteen(conn: ClientConnection, session, character: Character) -> None:
+    """Take one drink from the first canteen that has water."""
+    survival = get_survival_system()
+    canteens = await _load_canteens(session, character.id)
+    if not canteens:
+        await conn.send(
+            "You don't have a canteen.\n"
+            + hint("Mr. Henderson sells them. For other drinks, drink and the drink's name.")
+        )
+        return
+
+    if character.thirst >= 100:
+        await conn.send("You're not thirsty.")
+        return
+
+    canteen = water_system.pick_canteen(canteens)
+    if canteen is None:
+        await conn.send(
+            "Your canteen is empty.\n"
+            + hint("fill it at a river, an oasis, the town well or the saloon.")
+        )
+        return
+
+    drink = water_system.drink_from(canteen)
+    restored, restore_msg = survival.restore_stat(
+        character, "thirst", water_system.DRINK_THIRST
+    )
+    if drink.sick:
+        get_status_system().apply_poison(character.id, severity=1)
+    await session.commit()
+
+    left = water_system.total_water(canteens)
+    await conn.send(f"You drink from your canteen. {restore_msg}")
+    if drink.sick:
+        await conn.send(
+            formatter.color(
+                "The water tasted foul. Your stomach turns; you feel sick.",
+                Colors.GREEN,
+            )
+        )
+    if left == 0:
+        await conn.send("Your canteen is now empty.")
+    else:
+        await conn.send(f"({left} drinks left)")
+
+
 @registry.command("drink")
 async def cmd_drink(conn: ClientConnection, cmd: ParsedCommand) -> None:
     """Drink from canteen or consume a drink item."""
@@ -476,49 +533,9 @@ async def cmd_drink(conn: ClientConnection, cmd: ParsedCommand) -> None:
         # Load inventory
         inventory = await inv_manager.load_inventory(session, character.id)
 
-        # If no argument, try to drink from canteen
-        if not cmd.raw_args:
-            canteens = await _load_canteens(session, character.id)
-            if not canteens:
-                await conn.send(
-                    "You don't have a canteen.\n"
-                    + hint("Mr. Henderson sells them. For other drinks, drink and the drink's name.")
-                )
-                return
-
-            if character.thirst >= 100:
-                await conn.send("You're not thirsty.")
-                return
-
-            canteen = water_system.pick_canteen(canteens)
-            if canteen is None:
-                await conn.send(
-                    "Your canteen is empty.\n"
-                    + hint("fill it at a river, an oasis, the town well or the saloon.")
-                )
-                return
-
-            drink = water_system.drink_from(canteen)
-            restored, restore_msg = survival.restore_stat(
-                character, "thirst", water_system.DRINK_THIRST
-            )
-            if drink.sick:
-                get_status_system().apply_poison(character.id, severity=1)
-            await session.commit()
-
-            left = water_system.total_water(canteens)
-            await conn.send(f"You drink from your canteen. {restore_msg}")
-            if drink.sick:
-                await conn.send(
-                    formatter.color(
-                        "The water tasted foul. Your stomach turns; you feel sick.",
-                        Colors.GREEN,
-                    )
-                )
-            if left == 0:
-                await conn.send("Your canteen is now empty.")
-            else:
-                await conn.send(f"({left} drinks left)")
+        # DRINK, DRINK WATER, DRINK FROM MY CANTEEN
+        if _means_canteen(cmd.raw_args):
+            await _drink_from_canteen(conn, session, character)
             return
 
         # Otherwise look for a drink item
@@ -531,7 +548,11 @@ async def cmd_drink(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         # Check if it's a drink
         if target_item.category != ItemCategory.DRINK:
-            await conn.send("You can't drink that!")
+            medicine = any(word in target_item.name.lower() for word in ("tonic", "antivenom"))
+            if medicine:
+                await conn.send(f"That's medicine. {try_typing(f'use {target_item.name}')}")
+            else:
+                await conn.send("You can't drink that!")
             return
 
         if not target_item.thirst_restore:
@@ -558,6 +579,9 @@ async def cmd_use(conn: ClientConnection, cmd: ParsedCommand) -> None:
     """Use an item."""
     if not cmd.raw_args:
         await conn.send("Use what?")
+        return
+    if _means_canteen(cmd.raw_args):
+        await cmd_drink(conn, cmd)
         return
 
     item_name = cmd.raw_args.lower()
