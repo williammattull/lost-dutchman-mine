@@ -25,6 +25,30 @@ Lost Dutchman Mine was a non-linear adventure/simulation game set in the 1860s A
 
 ---
 
+## Status
+
+**The minimum version is complete.** You can sign up, earn a living, fight, find the Lost Dutchman Mine, claim it and keep playing. Ticks below were checked against the code. An open item marked *partly* says what works or what is missing.
+
+| Phase | Status | Main work left |
+|---|---|---|
+| 1. Foundation | ✅ Mostly done | Separate production settings |
+| 2. World | ✅ Mostly done | Bank decay or interest |
+| 3. Character | 🟡 Mostly done | **Burros**; a use for the shovel, rope and compass |
+| 4. Wilderness | ✅ Done | |
+| 5. Activities | 🟡 Mostly done | **Cave and mine interiors** |
+| 6. Combat | ✅ Mostly done | Wounds that slow you down |
+| 7. Poker | ❌ Not started | All of it |
+| 8. Victory | 🟡 Mostly done | The mine's interior, spiders and rope |
+| 9. Multiplayer | 🟠 Started | Room-only `say`, whisper, trading, leaderboards, events |
+| 10. Polish | 🟠 Started | Balancing from playtests, a tutorial |
+| 11. Deployment | 🟠 Started | Automatic backups, monitoring, versioned migrations |
+
+**Suggested order from here:** playtest and adjust, then poker, burros, mine and cave interiors, and multiplayer. Move multiplayer up if several people will be playing soon.
+
+**Added along the way, not in the original plan:** the notice board with jobs, traps and nonsense; talking to townsfolk; ore prices that move; tools and panning spots that wear out; one style for hints. See [docs/game-design.md](docs/game-design.md) for why.
+
+---
+
 ## Technology Stack
 
 ### Recommended Architecture
@@ -47,32 +71,32 @@ Lost Dutchman Mine was a non-linear adventure/simulation game set in the 1860s A
 
 ---
 
-## Phase 1: Foundation & Infrastructure
+## Phase 1: Foundation & Infrastructure - ✅ Mostly done
 **Estimated Duration: 1-2 weeks**
 
 ### 1.1 Project Setup
-- [ ] Initialize Git repository with appropriate .gitignore
-- [ ] Create Docker development environment
-- [ ] Set up Docker Compose with service definitions
-- [ ] Configure PostgreSQL container with initial schema
-- [ ] Implement basic logging infrastructure
-- [ ] Create development vs production configurations
+- [x] Initialize Git repository with appropriate .gitignore
+- [x] Create Docker development environment
+- [x] Set up Docker Compose with service definitions
+- [x] Configure PostgreSQL container with initial schema
+- [x] Implement basic logging infrastructure
+- [ ] Create development vs production configurations - *partly: only the development setup exists*
 
 ### 1.2 Core Server Architecture
-- [ ] Implement TCP/Telnet server for client connections
-- [ ] Create connection handler with async I/O
-- [ ] Build command parser (verb-noun structure)
-- [ ] Implement input sanitization and validation
-- [ ] Create output formatter for consistent text display
-- [ ] Design plugin/module architecture for game systems
+- [x] Implement TCP/Telnet server for client connections
+- [x] Create connection handler with async I/O
+- [x] Build command parser (verb-noun structure)
+- [x] Implement input sanitization and validation
+- [x] Create output formatter for consistent text display
+- [x] Design plugin/module architecture for game systems
 
 ### 1.3 Player Authentication System
-- [ ] Design player account database schema
-- [ ] Implement account creation flow
-- [ ] Build login/authentication system
-- [ ] Create password hashing and security
-- [ ] Implement session management
-- [ ] Add basic character creation (name selection)
+- [x] Design player account database schema
+- [x] Implement account creation flow
+- [x] Build login/authentication system
+- [x] Create password hashing and security
+- [x] Implement session management
+- [x] Add basic character creation (name selection)
 
 ### 1.4 Deliverables
 - Working Docker environment that starts all services
@@ -82,35 +106,35 @@ Lost Dutchman Mine was a non-linear adventure/simulation game set in the 1860s A
 
 ---
 
-## Phase 2: World Foundation
+## Phase 2: World Foundation - ✅ Mostly done
 **Estimated Duration: 2-3 weeks**
 
 ### 2.1 Room/Location System
-- [ ] Design room data structure (description, exits, contents)
-- [ ] Implement room database schema
-- [ ] Create room loading and caching system
-- [ ] Build exit/connection system between rooms
-- [ ] Implement look command with dynamic descriptions
-- [ ] Add time-of-day descriptions (day/night cycle)
+- [x] Design room data structure (description, exits, contents)
+- [x] Implement room database schema
+- [x] Create room loading and caching system
+- [x] Build exit/connection system between rooms
+- [x] Implement look command with dynamic descriptions
+- [x] Add time-of-day descriptions (day/night cycle)
 
 ### 2.2 Town of Goldfield
 Create the following interconnected locations:
-- [ ] **Town Square** - Central hub connecting all buildings
-- [ ] **Mercantile/General Store** - Equipment and supply purchases
-- [ ] **Saloon** - Drinks, poker, sleeping rooms, NPC interactions
-- [ ] **Livery Stable** - Burro purchase/sale and storage
-- [ ] **Assay Office** - Gold ore exchange and mine claiming
-- [ ] **Bank** - Money deposit/withdrawal (with decay mechanic)
-- [ ] **Jail** - Bounty collection, wanted poster viewing
-- [ ] **Newspaper Office** - Hints, rumors, and game tips
-- [ ] **Doctor's Office** - Healing services (snake bites, injuries)
+- [x] **Town Square** - Central hub connecting all buildings
+- [x] **Mercantile/General Store** - Equipment and supply purchases
+- [ ] **Saloon** - Drinks, poker, sleeping rooms, NPC interactions - *partly: no poker yet*
+- [ ] **Livery Stable** - Burro purchase/sale and storage - *partly: only a saddlebag to buy, no burros*
+- [x] **Assay Office** - Gold ore exchange and mine claiming
+- [ ] **Bank** - Money deposit/withdrawal (with decay mechanic) - *partly: no decay or interest*
+- [x] **Jail** - Bounty collection, wanted poster viewing
+- [ ] **Newspaper Office** - Hints, rumors, and game tips - *partly: rumors about the map only*
+- [x] **Doctor's Office** - Healing services (snake bites, injuries)
 
 ### 2.3 Movement System
-- [ ] Implement cardinal direction movement (n/s/e/w)
-- [ ] Add contextual movement (enter building, exit, etc.)
-- [ ] Create movement cost system (fatigue/time)
-- [ ] Implement terrain-based movement modifiers
-- [ ] Add blocked path handling
+- [x] Implement cardinal direction movement (n/s/e/w)
+- [x] Add contextual movement (enter building, exit, etc.)
+- [x] Create movement cost system (fatigue/time)
+- [x] Implement terrain-based movement modifiers
+- [x] Add blocked path handling
 
 ### 2.4 Deliverables
 - Complete town of Goldfield explorable
@@ -120,44 +144,44 @@ Create the following interconnected locations:
 
 ---
 
-## Phase 3: Player Character Systems
+## Phase 3: Player Character Systems - 🟡 Mostly done
 **Estimated Duration: 2-3 weeks**
 
 ### 3.1 Survival Statistics
 Implement core stats that must be managed:
-- [ ] **Hunger** (0-100, depletes over time, restored by food)
-- [ ] **Thirst** (0-100, depletes faster in desert, restored by water/drinks)
-- [ ] **Health** (0-100, damaged by combat/environment, healed by doctor/rest)
-- [ ] **Fatigue** (0-100, increases with activity, restored by sleep)
-- [ ] Stat decay system based on game ticks
-- [ ] Death/incapacitation when stats reach critical levels
-- [ ] Visual status indicators in prompt
+- [x] **Hunger** (0-100, depletes over time, restored by food)
+- [x] **Thirst** (0-100, depletes faster in desert, restored by water/drinks)
+- [x] **Health** (0-100, damaged by combat/environment, healed by doctor/rest)
+- [x] **Fatigue** (0-100, increases with activity, restored by sleep)
+- [x] Stat decay system based on game ticks
+- [x] Death/incapacitation when stats reach critical levels
+- [ ] Visual status indicators in prompt - *partly: `status` and warnings, but nothing in the prompt*
 
 ### 3.2 Inventory System
-- [ ] Design inventory data structure with weight/slot limits
-- [ ] Implement personal inventory (limited capacity)
-- [ ] Create item database schema
-- [ ] Build get/drop/examine commands
-- [ ] Implement item categories (food, tools, weapons, ore, misc)
-- [ ] Add item condition/durability where appropriate
+- [x] Design inventory data structure with weight/slot limits
+- [x] Implement personal inventory (limited capacity)
+- [x] Create item database schema
+- [x] Build get/drop/examine commands
+- [x] Implement item categories (food, tools, weapons, ore, misc)
+- [x] Add item condition/durability where appropriate
 
 ### 3.3 Equipment & Tools
 Define and implement key items:
-- [ ] **Canteen(s)** - Water storage, fillable at river
-- [ ] **Gold Pan** - Required for river panning
-- [ ] **Pick & Shovel** - Required for mine excavation
-- [ ] **Fishing Pole & Hook** - Required for fishing
-- [ ] **Revolver & Ammunition** - Combat weapon
-- [ ] **Food Items** - Jerky, canned goods, fish, snake meat
-- [ ] **Lantern** - Required for deep cave exploration
-- [ ] **Map Pieces** - Collectible clues to mine location
+- [x] **Canteen(s)** - Water storage, fillable at river
+- [x] **Gold Pan** - Required for river panning
+- [ ] **Pick & Shovel** - Required for mine excavation - *partly: the pickaxe works, the shovel has no use*
+- [x] **Fishing Pole & Hook** - Required for fishing - *no hook or bait needed*
+- [x] **Revolver & Ammunition** - Combat weapon
+- [x] **Food Items** - Jerky, canned goods, fish, snake meat - *no cooking*
+- [x] **Lantern** - Required for deep cave exploration
+- [x] **Map Pieces** - Collectible clues to mine location
 
 ### 3.4 Currency & Economy
-- [ ] Implement dollar currency system
-- [ ] Create buy/sell transaction system
-- [ ] Build shop inventory management
-- [ ] Add price variation mechanics
-- [ ] Implement bank deposit/withdrawal with time decay
+- [x] Implement dollar currency system
+- [x] Create buy/sell transaction system
+- [ ] Build shop inventory management - *partly: shops work, but stock is unlimited*
+- [x] Add price variation mechanics - *ore prices only*
+- [ ] Implement bank deposit/withdrawal with time decay - *partly: no decay or interest*
 
 ### 3.5 Burro/Mule System
 - [ ] Create pack animal entity type
@@ -202,14 +226,14 @@ Implement terrain effects:
 - [x] Add landmark system for notable locations
 - [x] Implement fog-of-war (only visited areas remembered)
 - [x] Create in-game map command (ASCII representation)
-- [x] Add compass item for coordinate display (coordinates command)
+- [x] Add compass item for coordinate display (coordinates command) - *the command works without a compass*
 
 ### 4.4 Time & Weather System
 - [x] Implement game tick system (real-time with configurable speed)
 - [x] Create day/night cycle affecting gameplay
 - [x] Add temperature system (hotter during day)
-- [x] Implement weather events (affects travel/survival)
-- [ ] Night travel more dangerous (increased encounters) - deferred to Phase 6
+- [x] Implement weather events (affects travel/survival) - *thirst only*
+- [x] Night travel more dangerous (increased encounters)
 
 ### 4.5 Deliverables
 - [x] Procedurally generated wilderness explorable
@@ -219,40 +243,40 @@ Implement terrain effects:
 
 ---
 
-## Phase 5: Resource Gathering Activities
+## Phase 5: Resource Gathering Activities - 🟡 Mostly done
 **Estimated Duration: 2-3 weeks**
 
 ### 5.1 Gold Panning (River)
-- [ ] Implement panning minigame/command at river locations
-- [ ] Create gold yield variation by location
-- [ ] Add panning time cost and fatigue increase
-- [ ] Generate gold ore items with variable purity
-- [ ] Implement pan equipment requirement
-- [ ] Track river depletion (optional advanced feature)
+- [x] Implement panning minigame/command at river locations
+- [x] Create gold yield variation by location
+- [x] Add panning time cost and fatigue increase
+- [ ] Generate gold ore items with variable purity - *partly: gold has no purity*
+- [x] Implement pan equipment requirement
+- [x] Track river depletion (optional advanced feature)
 
 ### 5.2 Mining (Caves/Mines)
 - [ ] Create cave/mine interior room generation
-- [ ] Implement mining command with pick requirement
+- [x] Implement mining command with pick requirement
 - [ ] Design ore vein discovery system
-- [ ] Add cave hazards (cave-ins, getting lost)
+- [ ] Add cave hazards (cave-ins, getting lost) - *partly: cave-ins yes, getting lost no*
 - [ ] Create mine depth levels with better rewards
 - [ ] Implement support beam system (prevents cave-ins)
-- [ ] Special: Lost Dutchman Mine with exceptional yields
+- [x] Special: Lost Dutchman Mine with exceptional yields
 
 ### 5.3 Fishing (River)
-- [ ] Implement fishing command at river locations
-- [ ] Create fish catch probability system
-- [ ] Add fishing time cost
-- [ ] Generate fish items (food source)
-- [ ] Implement fishing equipment requirement
+- [x] Implement fishing command at river locations
+- [x] Create fish catch probability system
+- [x] Add fishing time cost - *fatigue, like panning*
+- [x] Generate fish items (food source)
+- [x] Implement fishing equipment requirement
 - [ ] Track fish population (optional)
 
 ### 5.4 Assay Office Integration
-- [ ] Implement ore appraisal command
-- [ ] Create gold-to-cash conversion rates
-- [ ] Add assay office transaction system
-- [ ] Implement mine claim registration
-- [ ] Track player claims in database
+- [x] Implement ore appraisal command
+- [x] Create gold-to-cash conversion rates
+- [x] Add assay office transaction system
+- [x] Implement mine claim registration
+- [x] Track player claims in database
 
 ### 5.5 Deliverables
 - Gold panning functional at rivers
@@ -262,42 +286,42 @@ Implement terrain effects:
 
 ---
 
-## Phase 6: Combat & Encounters
+## Phase 6: Combat & Encounters - ✅ Mostly done
 **Estimated Duration: 2-3 weeks**
 
 ### 6.1 Encounter System
-- [ ] Design random encounter trigger system
-- [ ] Create encounter probability by location/time
-- [ ] Implement encounter notification and setup
-- [ ] Build flee/escape mechanics
+- [x] Design random encounter trigger system
+- [x] Create encounter probability by location/time
+- [x] Implement encounter notification and setup
+- [x] Build flee/escape mechanics
 
 ### 6.2 Enemy Types
 Implement hostile NPCs:
-- [ ] **Rattlesnakes** - Quick, poisonous, drops snake meat
-- [ ] **Bandits/Robbers** - Armed, may have bounty, steal items if player flees
-- [ ] **Claim Jumpers** - Appear near mines, aggressive
-- [ ] **Hostile Prospectors** - Random wilderness encounters
+- [x] **Rattlesnakes** - Quick, poisonous, drops snake meat
+- [ ] **Bandits/Robbers** - Armed, may have bounty, steal items if player flees - *partly: they fight and carry bounties, but don't steal*
+- [x] **Claim Jumpers** - Appear near mines, aggressive
+- [x] **Hostile Prospectors** - Random wilderness encounters
 
 ### 6.3 Combat Mechanics
-- [ ] Implement turn-based or real-time combat system
-- [ ] Create attack/defend/flee command structure
-- [ ] Add weapon damage calculations
-- [ ] Implement ammunition tracking
-- [ ] Create health damage and death handling
-- [ ] Add combat rewards (loot, bounty eligibility)
+- [x] Implement turn-based or real-time combat system
+- [x] Create attack/defend/flee command structure - *no `defend`*
+- [x] Add weapon damage calculations
+- [x] Implement ammunition tracking
+- [x] Create health damage and death handling
+- [x] Add combat rewards (loot, bounty eligibility)
 
 ### 6.4 Bounty System
-- [ ] Generate wanted criminals with bounties
-- [ ] Display wanted posters at jail
-- [ ] Implement criminal capture vs kill
-- [ ] Create bounty collection at jail
-- [ ] Track player's captured criminals
+- [x] Generate wanted criminals with bounties
+- [x] Display wanted posters at jail
+- [ ] Implement criminal capture vs kill - *partly: only killing*
+- [x] Create bounty collection at jail
+- [x] Track player's captured criminals - *forgotten when the server restarts*
 
 ### 6.5 Status Effects
-- [ ] Implement poison (from snake bites)
-- [ ] Create wounded state (reduced capabilities)
-- [ ] Add treatment options (doctor, antivenom)
-- [ ] Implement recovery over time
+- [x] Implement poison (from snake bites)
+- [ ] Create wounded state (reduced capabilities) - *partly: wounds hurt, but don't slow you down*
+- [x] Add treatment options (doctor, antivenom)
+- [x] Implement recovery over time - *poison wears off; wounds need the doctor*
 
 ### 6.6 Deliverables
 - Random encounters occur during exploration
@@ -307,7 +331,7 @@ Implement hostile NPCs:
 
 ---
 
-## Phase 7: Poker Minigame
+## Phase 7: Poker Minigame - ❌ Not started
 **Estimated Duration: 1-2 weeks**
 
 ### 7.1 Five Card Draw Implementation
@@ -319,10 +343,10 @@ Implement hostile NPCs:
 - [ ] Determine winner and pot distribution
 
 ### 7.2 NPC Opponent (Dapper Dan)
-- [ ] Create Dapper Dan NPC in saloon
+- [x] Create Dapper Dan NPC in saloon
 - [ ] Implement AI betting strategy (based on hand strength)
 - [ ] Replicate original game AI patterns
-- [ ] Add dialogue and personality
+- [ ] Add dialogue and personality - *partly: he talks, but won't play*
 - [ ] Implement map piece as potential winnings
 
 ### 7.3 Multiplayer Poker (Enhancement)
@@ -339,29 +363,29 @@ Implement hostile NPCs:
 
 ---
 
-## Phase 8: The Lost Dutchman Mine & Victory
+## Phase 8: The Lost Dutchman Mine & Victory - 🟡 Mostly done
 **Estimated Duration: 1-2 weeks**
 
 ### 8.1 Map Piece System
-- [ ] Create 3-4 map pieces as collectible items
-- [ ] Distribute pieces via: poker wins, cave exploration, NPC hints
-- [ ] Implement map assembly/viewing
-- [ ] Provide clues to mine location when assembled
+- [x] Create 3-4 map pieces as collectible items
+- [x] Distribute pieces via: poker wins, cave exploration, NPC hints - *landmarks, caves, bounties and the Gazette; not poker*
+- [x] Implement map assembly/viewing
+- [x] Provide clues to mine location when assembled
 
 ### 8.2 The Lost Dutchman Mine
-- [ ] Create unique mine location (procedurally placed)
+- [x] Create unique mine location (procedurally placed)
 - [ ] Design special multi-level mine interior
 - [ ] Add spider hazards (from original game)
 - [ ] Implement rope climbing mechanics
-- [ ] Create "motherlode" gold deposits
+- [x] Create "motherlode" gold deposits
 - [ ] Glowing gold wall descriptions
 
 ### 8.3 Victory Condition
-- [ ] Implement mine discovery recognition
-- [ ] Create claim staking at assay office
-- [ ] Build victory announcement/fanfare
-- [ ] Add player to hall of fame/leaderboard
-- [ ] Implement post-victory play option
+- [x] Implement mine discovery recognition
+- [x] Create claim staking at assay office
+- [x] Build victory announcement/fanfare
+- [x] Add player to hall of fame/leaderboard
+- [x] Implement post-victory play option
 
 ### 8.4 Deliverables
 - Map piece collection system functional
@@ -371,31 +395,31 @@ Implement hostile NPCs:
 
 ---
 
-## Phase 9: Multiplayer Features
+## Phase 9: Multiplayer Features - 🟠 Started
 **Estimated Duration: 2-3 weeks**
 
 ### 9.1 Player Communication
-- [ ] Implement "say" command (local room chat)
-- [ ] Add "shout" command (area-wide)
+- [ ] Implement "say" command (local room chat) - *partly: it reaches everyone, not just the room*
+- [x] Add "shout" command (area-wide)
 - [ ] Create "whisper" command (private messages)
-- [ ] Build "who" command (online player list)
+- [x] Build "who" command (online player list)
 - [ ] Add emote system for roleplay
 
 ### 9.2 Player Interaction
-- [ ] Implement "give" command for item trading
+- [ ] Implement "give" command for item trading - *partly: players can only drop items for each other*
 - [ ] Create basic trade/barter system
 - [ ] Add player examination ("look at player")
 - [ ] Implement help/assist mechanics
 
 ### 9.3 Competition & Cooperation
 - [ ] Track individual player statistics
-- [ ] Implement leaderboards (wealth, discoveries, bounties)
-- [ ] Add competitive mine claiming (first to find wins)
+- [ ] Implement leaderboards (wealth, discoveries, bounties) - *partly: the hall of fame lists winners only*
+- ~~Add competitive mine claiming (first to find wins)~~ - dropped: everyone can win once, and the first is honored as the discoverer
 - [ ] Optional: Player vs Player combat toggle
 - [ ] Consider cooperative mining parties
 
 ### 9.4 World Events
-- [ ] Implement server-wide announcements
+- [x] Implement server-wide announcements - *wins and weather*
 - [ ] Add timed events (gold rush, bandit raids)
 - [ ] Create NPC gossip about player activities
 - [ ] Newspaper updates about world state
@@ -408,36 +432,36 @@ Implement hostile NPCs:
 
 ---
 
-## Phase 10: Polish & Production
+## Phase 10: Polish & Production - 🟠 Started
 **Estimated Duration: 2-3 weeks**
 
 ### 10.1 Game Balance
 - [ ] Playtest and adjust survival stat decay rates
-- [ ] Balance economic values (prices, gold yields)
-- [ ] Tune combat difficulty
+- [ ] Balance economic values (prices, gold yields) - *partly: first pass done, needs playtesting*
+- [ ] Tune combat difficulty - *partly: first pass done, needs playtesting*
 - [ ] Adjust encounter frequencies
 - [ ] Ensure game is challenging but fair
 
 ### 10.2 Content Enhancement
-- [ ] Write rich, atmospheric room descriptions
-- [ ] Add Old West flavor text and dialogue
-- [ ] Create helpful NPC interactions (Old Ned advice)
-- [ ] Implement hint system via newspaper
+- [x] Write rich, atmospheric room descriptions
+- [x] Add Old West flavor text and dialogue
+- [x] Create helpful NPC interactions (Old Ned advice)
+- [x] Implement hint system via newspaper - *through the notice board and the Gazette*
 - [ ] Add achievements/milestones
 
 ### 10.3 Technical Polish
-- [ ] Implement comprehensive error handling
-- [ ] Add input edge case handling
+- [ ] Implement comprehensive error handling - *partly: a failing command is caught and logged without stopping the server*
+- [ ] Add input edge case handling - *partly: control characters are stripped and lengths checked at sign-up*
 - [ ] Optimize database queries
-- [ ] Implement connection timeout handling
-- [ ] Add graceful shutdown procedures
-- [ ] Create automated backup system
+- [x] Implement connection timeout handling
+- [x] Add graceful shutdown procedures
+- [ ] Create automated backup system - *partly: manual commands in the README*
 
 ### 10.4 Documentation
-- [ ] Write player manual/help system
-- [ ] Create in-game tutorial for new players
-- [ ] Document all commands
-- [ ] Write administrator guide
+- [x] Write player manual/help system - *`help` and the README*
+- [ ] Create in-game tutorial for new players - *partly: hints and the notice board, but no guided tutorial*
+- [x] Document all commands
+- [ ] Write administrator guide - *partly: the README covers running and backing up*
 - [ ] Create API documentation (if applicable)
 
 ### 10.5 Deliverables
@@ -448,20 +472,20 @@ Implement hostile NPCs:
 
 ---
 
-## Phase 11: Deployment & DevOps
+## Phase 11: Deployment & DevOps - 🟠 Started
 **Estimated Duration: 1-2 weeks**
 
 ### 11.1 Production Docker Setup
 - [ ] Create optimized production Dockerfiles
 - [ ] Configure production Docker Compose
-- [ ] Set up environment variable management
+- [ ] Set up environment variable management - *partly: settings come from the environment, but the password is fixed in `docker-compose.yml`*
 - [ ] Implement secrets management
 - [ ] Configure logging aggregation
 
 ### 11.2 Database Management
-- [ ] Create database migration system
-- [ ] Implement backup/restore procedures
-- [ ] Add database health monitoring
+- [ ] Create database migration system - *partly: existing worlds are upgraded at startup, with no versioning*
+- [ ] Implement backup/restore procedures - *partly: manual commands in the README*
+- [ ] Add database health monitoring - *partly: Docker checks that it is up*
 - [ ] Create admin tools for data management
 
 ### 11.3 Monitoring & Maintenance
@@ -640,19 +664,19 @@ lost-dutchman-mud/
 ## Success Criteria
 
 ### Minimum Viable Product (Phases 1-6)
-- [ ] Players can connect, create accounts, and log in
-- [ ] Town of Goldfield fully explorable
-- [ ] Wilderness procedurally generated and explorable
-- [ ] Survival mechanics functional (hunger, thirst, fatigue)
-- [ ] Gold panning and mining provide income
-- [ ] Combat encounters work correctly
-- [ ] Items can be bought, sold, and used
+- [x] Players can connect, create accounts, and log in
+- [x] Town of Goldfield fully explorable
+- [x] Wilderness procedurally generated and explorable
+- [x] Survival mechanics functional (hunger, thirst, fatigue)
+- [x] Gold panning and mining provide income
+- [x] Combat encounters work correctly
+- [x] Items can be bought, sold, and used
 
 ### Full Release (All Phases)
 - [ ] All original game features recreated
 - [ ] Multiplayer features enhance gameplay
 - [ ] Poker minigame fully functional
-- [ ] Lost Dutchman Mine discoverable and claimable
+- [x] Lost Dutchman Mine discoverable and claimable
 - [ ] Production deployment running in Docker
 - [ ] Documentation complete
 
