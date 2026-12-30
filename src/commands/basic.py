@@ -12,6 +12,7 @@ from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter, Colors
 from src.commands import jobs as jobs_commands
 from src.game import jobs
+from src.game.advice import add_advice
 from src.game.claim import get_titles
 from src.game.inventory import get_inventory_manager
 from src.game.room import get_room_manager
@@ -154,6 +155,7 @@ async def cmd_go(conn: ClientConnection, cmd: ParsedCommand) -> None:
 
         # Apply movement effects based on terrain
         effect_messages = survival.apply_movement_effects(character, terrain)
+        effect_messages = await add_advice(session, character, effect_messages)
 
         # Move character
         character.current_room_id = room_exit.to_room_id

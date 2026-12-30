@@ -448,6 +448,15 @@ async def test_no_map_no_directions(alice, monkeypatch):
     await alice.take(SALOON, "jake")
 
 
+async def test_walking_while_parched_says_what_to_do(alice):
+    (await alice.character()).thirst = 11
+    await alice.at(SQUARE)
+    alice.session.add(RoomExit(from_room_id=SQUARE, to_room_id=ROAD, direction="south"))
+    alice.session.add(ItemDefinition(id=10, name="Canteen", category="container"))
+    await alice.give(10)
+    assert "dying of thirst! (try typing: DRINK)" in await alice.type("go south")
+
+
 # --- Suggestions -----------------------------------------------------------
 
 

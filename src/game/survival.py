@@ -112,7 +112,7 @@ class SurvivalSystem:
         """
         level = self.get_stat_level(hunger)
         messages = {
-            StatLevel.CRITICAL: "You are starving! Find food immediately!",
+            StatLevel.CRITICAL: "You are starving!",
             StatLevel.DANGER: "Your stomach growls painfully. You need food soon.",
             StatLevel.LOW: "You're getting hungry.",
             StatLevel.FAIR: "You could eat something.",
@@ -131,7 +131,7 @@ class SurvivalSystem:
         """
         level = self.get_stat_level(thirst)
         messages = {
-            StatLevel.CRITICAL: "You are dying of thirst! Find water now!",
+            StatLevel.CRITICAL: "You are dying of thirst!",
             StatLevel.DANGER: "Your throat is parched. You desperately need water.",
             StatLevel.LOW: "You're getting thirsty.",
             StatLevel.FAIR: "You could use a drink.",
