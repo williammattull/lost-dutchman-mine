@@ -1,0 +1,12 @@
+# Keep secrets and clutter out of the image
+.env
+.env.*
+!.env.example
+*.sql.gz
+backup*.sql
+.git
+**/__pycache__
+**/*.pyc
+.pytest_cache
+venv
+.venv

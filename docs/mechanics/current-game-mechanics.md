@@ -49,7 +49,7 @@ Sources: `src/`, `scripts/init_db.sql` (seed data), `PROJECT_PLAN.md`. Numbers w
 | Notice board, talking to townsfolk, jobs | Implemented |
 | Multiplayer (chat, trade, leaderboards) | Only global `say`/`shout`/`who` |
 
-`PROJECT_PLAN.md` only checks off Phase 4. It is out of date: much of Phases 3, 5 and 6 is built.
+`PROJECT_PLAN.md` tracks what is done in each phase and what is left.
 
 ---
 
@@ -274,7 +274,7 @@ All town rooms have separate day and night descriptions.
 
 - `enter <place>` also works from the Square (saloon, mercantile, store, livery, stable).
 - **The `map` command's ASCII art does not match these exits**, and it omits the Saloon.
-- No NPCs are interactive beyond shopkeepers. There are no dialogue trees in use.
+- `talk <person>` works with everyone in town (see section 16). There are no dialogue trees.
 
 ---
 

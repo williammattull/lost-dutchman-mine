@@ -31,6 +31,9 @@ Lost Dutchman Mine MUD - a text-based Multi-User Dungeon recreation of the class
 Once the project is set up:
 
 ```bash
+# First time only: choose a database password (see README.md)
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env
+
 # Start all services
 docker-compose up -d
 
@@ -47,7 +50,7 @@ docker-compose exec game-server pytest tests/test_combat.py
 docker-compose exec game-server pytest tests/test_combat.py::test_attack_damage -v
 
 # Include the PostgreSQL tests (each creates and drops its own database)
-docker-compose exec -e TEST_DATABASE_URL=postgresql://dutchman:goldmine@db:5432/lost_dutchman game-server pytest
+docker-compose exec game-server sh -c 'TEST_DATABASE_URL=$DATABASE_URL pytest'
 
 # Connect to game (once server is running)
 telnet localhost 4000

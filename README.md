@@ -15,7 +15,17 @@ You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose, whic
    cd lost-dutchman-mine
    ```
 
-2. Build and start everything:
+2. Choose a database password. This makes a random one and saves it in a file named `.env`:
+
+   ```bash
+   echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env
+   ```
+
+   Do this only once. If you'd rather write the file yourself, use only letters and numbers in the password. Git ignores `.env`, so it stays on your computer.
+
+   Already have a world from before this step existed? Follow [Change the database password](#change-the-database-password) instead.
+
+3. Build and start everything:
 
    ```bash
    docker compose up -d --build
@@ -23,7 +33,7 @@ You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose, whic
 
    This starts three containers: the game server, PostgreSQL and Redis. The first start also creates the database and generates the wilderness.
 
-3. Check that it's ready:
+4. Check that it's ready:
 
    ```bash
    docker compose logs game-server | grep "Server started"
@@ -87,6 +97,31 @@ Accounts, characters and the world are kept. The server updates the database its
 docker compose exec -T db pg_dump -U dutchman lost_dutchman > backup.sql
 ```
 
+### Change the database password
+
+The database remembers the password it was created with, so changing `.env` isn't enough on its own. Accounts, characters and the world are kept.
+
+1. Put the new password in `.env` as `POSTGRES_PASSWORD=...`, replacing any line that's already there. If you have no `.env` yet, the command in [Start the server](#start-the-server) creates it.
+2. Start the database with the new setting:
+
+   ```bash
+   docker compose up -d --wait db
+   ```
+
+3. Give the database the same password:
+
+   ```bash
+   docker compose exec db sh -c "psql -U dutchman lost_dutchman -c \"ALTER USER dutchman PASSWORD '\$POSTGRES_PASSWORD'\""
+   ```
+
+   It should answer `ALTER ROLE`.
+
+4. Start the game:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
 ### Start over with a new world
 
 **This permanently deletes every account, character and claim.**
@@ -96,7 +131,7 @@ docker compose down -v
 docker compose up -d
 ```
 
-Each new world gets a random map. To choose the map, create a file named `.env` next to `docker-compose.yml` before the first start, containing a number of your choice:
+Each new world gets a random map. To choose the map, add a line to `.env` before the first start, with a number of your choice:
 
 ```
 WILDERNESS_SEED=42
@@ -107,6 +142,8 @@ The setting has no effect on a world that already exists.
 ## If something goes wrong
 
 - **"Port is already allocated":** another program is using port 4000, 5432 or 6379. Stop it, or change the first port number of that entry in `docker-compose.yml`, for example `"4001:4000"`.
+- **"Set POSTGRES_PASSWORD in the .env file":** you have no database password yet. New here? Follow step 2 of [Start the server](#start-the-server). For a world you already had, follow [Change the database password](#change-the-database-password).
+- **"password authentication failed" in the game's log:** `.env` and the database disagree. Follow [Change the database password](#change-the-database-password).
 - **Can't connect:** run `docker compose ps` to check that `game-server` is up, then look for errors in its log.
 
 ## Development
@@ -120,7 +157,7 @@ docker compose exec game-server pytest
 This skips the tests that need PostgreSQL. To include them:
 
 ```bash
-docker compose exec -e TEST_DATABASE_URL=postgresql://dutchman:goldmine@db:5432/lost_dutchman game-server pytest
+docker compose exec game-server sh -c 'TEST_DATABASE_URL=$DATABASE_URL pytest'
 ```
 
 The `src` folder is shared with the container, so after changing code you only need `docker compose restart game-server`. Rebuild when `requirements.txt` changes.
