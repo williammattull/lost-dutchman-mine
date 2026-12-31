@@ -1,0 +1,51 @@
+# Runs the game on a public server. See docs/deploy-digitalocean.md.
+# A complete file, not an override for docker-compose.yml: Compose merges port
+# lists, so an override would leave the development ports open.
+# Don't run both on one computer: they'd share a name, and so a world.
+name: lost-dutchman-mine
+
+services:
+  game-server:
+    build: .
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      - "0.0.0.0:4443:4443"  # TLS only; plain telnet stays inside
+    environment:
+      DATABASE_URL: postgresql://dutchman:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/lost_dutchman
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "4000"
+      TLS_PORT: "4443"
+      TLS_CERT_FILE: /etc/letsencrypt/live/${GAME_DOMAIN:?Set GAME_DOMAIN in .env}/fullchain.pem
+      TLS_KEY_FILE: /etc/letsencrypt/live/${GAME_DOMAIN}/privkey.pem
+      LOG_LEVEL: INFO
+      WILDERNESS_SEED: ${WILDERNESS_SEED:-}
+    volumes:
+      # All of it: the files under live/ are links to files elsewhere in here
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: &logging
+      driver: json-file
+      options: {max-size: 10m, max-file: "5"}
+
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dutchman
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: lost_dutchman
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dutchman -d lost_dutchman"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    logging: *logging
+
+volumes:
+  pgdata:

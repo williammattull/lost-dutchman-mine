@@ -18,8 +18,8 @@ COPY . .
 ENV PYTHONPATH=/app/src
 ENV PYTHONUNBUFFERED=1
 
-# Expose telnet port
-EXPOSE 4000
+# Telnet, and TLS when it's set up
+EXPOSE 4000 4443
 
 # Run the game server
 CMD ["python", "-m", "src.server.main"]

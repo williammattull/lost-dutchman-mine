@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import os
-from typing import Optional
+from typing import List, Optional
 
 from sqlalchemy import select
 
@@ -19,6 +19,7 @@ from src.game.hints import try_typing
 from .connection import ClientConnection, ConnectionManager, ConnectionState
 from .command_parser import registry
 from .login_handler import handle_login_flow
+from .tls import HANDSHAKE_SECONDS, TlsSettings
 from .output_formatter import formatter
 
 # Import commands to register them
@@ -214,16 +215,8 @@ def get_wilderness_seed() -> Optional[int]:
         raise ValueError(f"WILDERNESS_SEED must be a whole number, not {value!r}") from None
 
 
-async def start_server(host: str, port: int) -> asyncio.Server:
-    """Start the game server.
-
-    Args:
-        host: Host to bind to
-        port: Port to listen on
-
-    Returns:
-        Server instance
-    """
+async def start_world() -> None:
+    """Load the world and start its clocks, ready for players."""
     from src.game.wilderness import get_wilderness_manager
 
     global _connection_manager
@@ -253,26 +246,54 @@ async def start_server(host: str, port: int) -> asyncio.Server:
         if wilderness_map.lost_dutchman_location:
             logger.info(f"Lost Dutchman Mine at: {wilderness_map.lost_dutchman_location}")
 
-    server = await asyncio.start_server(
-        handle_client,
-        host,
-        port,
-    )
 
-    addr = server.sockets[0].getsockname()
-    logger.info(f"Server started on {addr[0]}:{addr[1]}")
+async def open_listeners(
+    host: str, port: int, tls: Optional[TlsSettings] = None
+) -> List[asyncio.Server]:
+    """Let players in over telnet, and over TLS when it's set up.
 
-    return server
+    Args:
+        host: Host to bind to
+        port: Port for plain telnet
+        tls: Certificate and port for encrypted connections
+
+    Returns:
+        The telnet server, then the TLS server if there is one
+    """
+    servers = [await asyncio.start_server(handle_client, host, port)]
+    if tls:
+        try:
+            servers.append(await asyncio.start_server(
+                handle_client, host, tls.port,
+                ssl=tls.context, ssl_handshake_timeout=HANDSHAKE_SECONDS,
+            ))
+        except Exception:
+            servers[0].close()
+            raise
+
+    for server, kind in zip(servers, ("telnet, not encrypted", "TLS, encrypted")):
+        addr = server.sockets[0].getsockname()
+        logger.info(f"Server started on {addr[0]}:{addr[1]} ({kind})")
+    return servers
 
 
-async def run_server(host: str = "0.0.0.0", port: int = 4000) -> None:
+async def run_server(
+    host: str = "0.0.0.0", port: int = 4000, tls: Optional[TlsSettings] = None
+) -> None:
     """Run the game server until interrupted.
 
     Args:
         host: Host to bind to
-        port: Port to listen on
+        port: Port for plain telnet
+        tls: Certificate and port for encrypted connections
     """
-    server = await start_server(host, port)
-
-    async with server:
-        await server.serve_forever()
+    await start_world()
+    servers = await open_listeners(host, port, tls)
+    jobs = [server.serve_forever() for server in servers]
+    if tls:
+        jobs.append(tls.watch())
+    try:
+        await asyncio.gather(*jobs)
+    finally:
+        for server in servers:
+            server.close()

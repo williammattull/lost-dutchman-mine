@@ -265,15 +265,11 @@ class CommandRegistry:
         if handler is None:
             # Check if it's a direction command
             direction = self._parser.normalize_direction(parsed.verb)
-            if direction:
-                # Try to handle as movement
-                move_handler = self.get_handler("go")
-                if move_handler:
-                    parsed.args = [direction]
-                    parsed.raw_args = direction
-                    await move_handler(connection, parsed)
-                    return True
-            return False
+            handler = self.get_handler("go") if direction else None
+            if handler is None:
+                return False
+            parsed.args = [direction]
+            parsed.raw_args = direction
 
         try:
             await handler(connection, parsed)

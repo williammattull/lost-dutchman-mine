@@ -23,7 +23,7 @@ Lost Dutchman Mine MUD - a text-based Multi-User Dungeon recreation of the class
 
 - **Language**: Python 3.11+ with asyncio
 - **Database**: PostgreSQL with SQLAlchemy ORM
-- **Server**: Custom TCP/Telnet server for client connections
+- **Server**: Custom TCP server: telnet on port 4000, plus TLS on 4443 when `TLS_CERT_FILE` and `TLS_KEY_FILE` are set. Exactly one process may run, because connections, room state and prices live in memory
 - **Containerization**: Docker with Docker Compose
 
 ## Commands
@@ -54,6 +54,9 @@ docker-compose exec game-server sh -c 'TEST_DATABASE_URL=$DATABASE_URL pytest'
 
 # Connect to game (once server is running)
 telnet localhost 4000
+
+# Production (public server, TLS only; see docs/deploy-digitalocean.md)
+docker compose -f compose.prod.yaml up -d --build
 
 # Database migrations (when implemented)
 docker-compose exec game-server alembic upgrade head

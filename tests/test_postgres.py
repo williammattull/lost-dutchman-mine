@@ -5,6 +5,7 @@ problems in the SQL script. Set TEST_DATABASE_URL to run these; the user needs
 permission to create databases. Each test gets its own, dropped afterwards.
 """
 
+import asyncio
 import os
 import uuid
 from decimal import Decimal
@@ -190,3 +191,17 @@ async def test_startup_lifts_the_old_one_of_each_rule(url):
                 assert success
     finally:
         await database.close()
+
+
+async def test_database_restart_goes_unnoticed(url, db):
+    async def use():
+        async with db.session() as session:
+            assert await session.scalar(select(func.count()).select_from(RoomNpc))
+            await asyncio.sleep(0.05)  # Overlap, so that several connections are kept
+
+    await asyncio.gather(*(use() for _ in range(3)))
+    # What a restart does to every open connection
+    await run_sql(url, "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                       "WHERE datname = current_database() AND pid <> pg_backend_pid()")
+
+    await asyncio.gather(*(use() for _ in range(3)))

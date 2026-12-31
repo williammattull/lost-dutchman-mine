@@ -78,6 +78,8 @@ class Database:
             echo=os.getenv("LOG_LEVEL", "INFO").upper() == "DEBUG",
             pool_size=10,
             max_overflow=20,
+            # Replace connections that died, as they all do when the database restarts
+            pool_pre_ping=True,
         )
         self._session_factory = sessionmaker(
             self._engine,

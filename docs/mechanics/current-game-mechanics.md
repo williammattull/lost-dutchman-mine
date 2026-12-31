@@ -84,7 +84,7 @@ Every **30 real seconds** the server:
 
 ### Account rules (`src/server/auth.py`)
 - Username: 3-20 characters, starts with a letter, then letters, digits or `_`. Stored lowercase.
-- Password: 6 to 72 characters, bcrypt hashed. No lockout and no rate limiting.
+- Password: 6 to 72 characters, bcrypt hashed. Five failed sign-ins end the connection. From one address, 20 failed sign-ins in 15 minutes block further sign-ins until the window clears, and at most 5 accounts can be created an hour.
 - Character name: 2-20 characters, letters, apostrophes and spaces. Names are not unique.
 - One character per account. Logging in again disconnects the earlier connection.
 
