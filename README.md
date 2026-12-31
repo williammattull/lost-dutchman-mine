@@ -126,6 +126,25 @@ The database remembers the password it was created with, so changing `.env` isn'
    docker compose up -d --build
    ```
 
+### Start over with one player
+
+This deletes one account and everything about its character: stats, money, belongings, jobs, explored map and any claim on the mine. The world and the other players aren't touched. **It can't be undone.**
+
+1. In the game, type `quit` if that player is connected.
+2. See who there is:
+
+   ```bash
+   ./scripts/reset_player.sh
+   ```
+
+3. Delete one, using their username. The script shows who it is and asks before deleting:
+
+   ```bash
+   ./scripts/reset_player.sh alice
+   ```
+
+4. Connect again and type `new`. The same username is free to use.
+
 ### Start over with a new world
 
 **This permanently deletes every account, character and claim.**
@@ -174,6 +193,7 @@ The `src` folder is shared with the container, so after changing code you only n
 
 - `src/`: the game server
 - `scripts/init_db.sql`: the database tables, town, items and characters
+- `scripts/reset_player.sh`: deletes one player, so they can start again
 - `scripts/backup.sh`: backs up a public server's database
 - `tests/`: the automated tests
 - [scripts/playtest/playtest_guide.md](scripts/playtest/playtest_guide.md): a guided playtest, with a page for notes
