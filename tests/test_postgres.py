@@ -85,7 +85,7 @@ async def test_rerunning_the_script_keeps_shops_open(url, db):
         shop = await EconomyManager().get_shop(session, MERCANTILE)
         npcs = await session.scalar(select(func.count()).select_from(RoomNpc))
     assert shop.npc_name == "Mr. Henderson"
-    assert npcs == 12
+    assert npcs == 13
 
 
 async def test_duplicated_shopkeepers_are_tolerated_then_cleaned_up(url, db):
@@ -98,7 +98,7 @@ async def test_duplicated_shopkeepers_are_tolerated_then_cleaned_up(url, db):
     await run_sql(url, SEED_SQL)
 
     async with db.session() as session:
-        assert await session.scalar(select(func.count()).select_from(RoomNpc)) == 12
+        assert await session.scalar(select(func.count()).select_from(RoomNpc)) == 13
 
 
 async def test_a_second_identical_tool_can_be_bought(db):
@@ -164,7 +164,7 @@ async def test_startup_adds_the_notice_board_to_an_old_world(url):
         for _ in range(2):  # Safe to repeat at every startup
             await database.init()
             upgraded = await snapshot(database)
-            assert len(upgraded[0]) == 12 and len(upgraded[1]) == 2
+            assert len(upgraded[0]) == 13 and len(upgraded[1]) == 2
         await run_sql(url, SEED_SQL)
         assert await snapshot(database) == upgraded
 

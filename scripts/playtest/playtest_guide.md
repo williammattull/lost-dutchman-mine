@@ -40,14 +40,17 @@ Write down the real time and your money (`balance`) at the start and end of each
 Don't type `help` until you're truly stuck, and note the moment you do.
 
 1. Create the character and read what's on the screen. What do you want to do first?
-2. Follow the hints. Read the notice board and at least three notices.
-3. Pick a notice you like and find the person it names.
-4. Hear them out with `talk`, then decide whether to `accept`.
+2. Follow the hints. Talk to Zeke, and let him finish without hurrying him.
+3. Make the choice he offers. Then read the notice board and at least three notices.
+4. Hear out someone a notice names with `talk`, then decide whether to `accept`.
 5. If you took a job, check it with `jobs`.
-6. Stop after ten minutes, wherever you are.
+6. Go back to Zeke and ask him about something you're unsure of.
+7. Stop after ten minutes, wherever you are.
 
 **Write down**
 - How long until your first real decision? (The target is five minutes.)
+- Was Zeke's speech too long, too slow or about right? What do you remember from it?
+- Anything you asked Zeke that he couldn't answer
 - Every command you typed that the game didn't understand
 - Any `(try typing: ...)` or `hint:` that was missing, wrong or annoying
 

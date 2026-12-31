@@ -41,6 +41,7 @@ DAN = 12
 RED = 14
 SLIM = 15
 SMITH = 16
+ZEKE = 17
 
 # Item definition IDs
 RAW_FISH = 37
@@ -341,6 +342,16 @@ async def describe_jobs(session: AsyncSession, character_id: int) -> List[str]:
     return lines
 
 
+async def describe_goal(session: AsyncSession, record: CharacterJob) -> str:
+    """What is left to do on a job."""
+    return JOBS[record.job_id].goal.format(progress=await _progress(session, record))
+
+
+async def is_on_offer(session: AsyncSession, character_id: int, job_id: str) -> bool:
+    """False while an honest job is resting after being done."""
+    return not _is_resting((await get_records(session, character_id)).get(job_id))
+
+
 # --- Taking and leaving jobs -----------------------------------------------
 
 
@@ -421,6 +432,11 @@ async def get_people(session: AsyncSession, room_id: int) -> List[NpcDefinition]
         .order_by(NpcDefinition.id)
     )
     return list(result.scalars().unique())
+
+
+def call_name(person: NpcDefinition) -> str:
+    """The shortest name to suggest for them."""
+    return person.name.split()[0 if person.id == ZEKE else -1]
 
 
 def find_person(people: List[NpcDefinition], name: str) -> Optional[NpcDefinition]:

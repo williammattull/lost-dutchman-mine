@@ -61,7 +61,9 @@ Only this computer can connect. Telnet isn't encrypted, so the game doesn't acce
 
 ### First steps
 
-Type `read board` in the Town Square. The notices offer advice, paid work and a few lies. `talk` to the person a notice names, `accept` the job if you like the sound of it, and check it with `jobs`.
+Type `talk zeke` in the Town Square. He's the old man by the notice board, and he'll tell you the legend, how to stay alive and two ways to begin. Come back whenever you're stuck: `talk zeke` for advice, or `ask zeke about water` or anything else.
+
+Then `read board`. The notices offer advice, paid work and a few lies. `talk` to the person a notice names, `accept` the job if you like the sound of it, and check it with `jobs`.
 
 ### Finding the mine
 

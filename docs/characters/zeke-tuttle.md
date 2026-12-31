@@ -1,8 +1,8 @@
 # Zeke Tuttle
 
-**Status: first draft, for editing. He isn't in the game yet.** Zeke is the crazy old-timer at the notice board. He greets new players, explains the board, and is the person to ask whenever you don't know what to do next.
+**Status: in the game.** Change this page first, then his lines. Zeke is the crazy old-timer at the notice board. He greets new players, explains the board, and is the person to ask whenever you don't know what to do next.
 
-Part 1 says who he is. Part 2 says how to write and build him. As in the [game design](../game-design.md), points are **[Decided]** or **[Proposed]**. Everything here is **[Proposed]** except what was asked for: a crazy old-timer at the board, who gets new players started with a choice of paths, explains the board, tells anecdotes, and serves as an oracle. At the first meeting he also tells the legend of the Lost Dutchman, gives the first hint about the map, and teaches water and desert survival.
+Part 1 says who he is. Part 2 says how to write and build him. As in the [game design](../game-design.md), points are **[Decided]** or **[Proposed]**. Everything here was approved as drafted, apart from the open questions at the end. What was asked for: a crazy old-timer at the board, who gets new players started with a choice of paths, explains the board, tells anecdotes, and serves as an oracle. At the first meeting he also tells the legend of the Lost Dutchman, gives the first hint about the map, and teaches water and desert survival.
 
 > **The one rule: his stories are nonsense, and his advice is never wrong.**
 
@@ -253,19 +253,18 @@ Told when a player needs nothing. Each one hides a true lesson.
 
 ---
 
-## Building him
+## Where to change him
 
-What he would need, once this page is agreed:
+- **What he says:** `src/game/zeke.py`. Every line is written there in advance. He isn't connected to an AI model, so he is free to run, always in character, and can't invent bad advice.
+- **How talking to him works:** `src/commands/zeke.py`
+- **What he remembers:** two saved facts for each character, whether they have met him and how many times they have died. Everything else he notices is already known to the game.
+- **Tests:** `tests/test_zeke.py` checks that every route he gives leads where he says, that his prices and facts match the game, and that he never names a trap.
 
-- An entry in the town's cast, added to existing worlds at startup in the same way as Red, Slim and Mr. Smith
-- One saved fact for each character: whether they have met him. Everything else he notices is already known to the game
-- `ask <person> about <topic>`, which could later work for the rest of the town
-- `river` and `parcel` as answers, only while he is waiting for one
-- A speech told in parts, which typing can skip. Camping already works in a similar way
-- The welcome message and the notice board both pointing to him
-- Tests that his advice stays true. For example, if the price of a bed changes, his line must change with it
+Three details were settled while building him:
 
-Everything he says is written in advance. He isn't connected to an AI model, so he is free to run, always in character, and can't invent bad advice.
+- `river` and `parcel` work whenever a player is in the Town Square, not only straight after his question.
+- Someone in urgent trouble gets help first, and the speech the next time.
+- When his advice isn't urgent, he gives it once and tells a story the next time, so he doesn't nag.
 
 ## Questions for you
 

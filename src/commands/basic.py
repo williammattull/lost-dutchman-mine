@@ -77,8 +77,7 @@ async def cmd_look(conn: ClientConnection, cmd: ParsedCommand) -> None:
         people = await jobs.get_people(session, room.id)
         if people:
             names = ", ".join(person.name for person in people)
-            example = people[0].name.split()[-1]
-            await conn.send(f"You see: {names} {try_typing(f'talk {example}')}")
+            await conn.send(f"You see: {names} {try_typing(f'talk {jobs.call_name(people[0])}')}")
             await conn.send("")
 
         # Show what LIST is good for here
@@ -441,6 +440,7 @@ async def cmd_help(conn: ClientConnection, cmd: ParsedCommand) -> None:
     await conn.send("People and jobs:")
     await conn.send("  read board, read <number>        - Read the notices in the Town Square")
     await conn.send("  talk <person>                    - Talk to someone")
+    await conn.send("  ask zeke about <topic>           - Ask Zeke, in the Town Square, anything")
     await conn.send("  accept                           - Take the job they offered")
     await conn.send("  jobs                             - Check on your job")
     await conn.send("  abandon                          - Give up your job")

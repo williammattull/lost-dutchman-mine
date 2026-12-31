@@ -68,6 +68,10 @@ class Character(Base):
     # Staked the Lost Dutchman Mine but not registered it in town yet
     claim_staked = Column(Boolean, default=False, server_default=false(), nullable=False)
 
+    # What Zeke Tuttle remembers about them
+    met_zeke = Column(Boolean, default=False, server_default=false(), nullable=False)
+    deaths = Column(Integer, default=0, server_default="0", nullable=False)
+
     # Timestamps
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     last_played = Column(DateTime(timezone=True))

@@ -32,6 +32,10 @@ CREATE TABLE IF NOT EXISTS characters (
     -- Staked the Lost Dutchman Mine but not registered it in town yet
     claim_staked BOOLEAN NOT NULL DEFAULT FALSE,
 
+    -- What Zeke Tuttle remembers about them
+    met_zeke BOOLEAN NOT NULL DEFAULT FALSE,
+    deaths INTEGER NOT NULL DEFAULT 0,
+
     -- Timestamps
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     last_played TIMESTAMP WITH TIME ZONE,
@@ -41,6 +45,8 @@ CREATE TABLE IF NOT EXISTS characters (
 
 -- Upgrade existing databases. The game server also does this at startup.
 ALTER TABLE characters ADD COLUMN IF NOT EXISTS claim_staked BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS met_zeke BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS deaths INTEGER NOT NULL DEFAULT 0;
 
 -- Progress on jobs from the notice board
 CREATE TABLE IF NOT EXISTS character_jobs (
@@ -661,7 +667,8 @@ INSERT INTO npc_definitions (id, name, description, npc_type, dialogue) VALUES
 ),
 (14, 'Red', 'A freight driver with a scar, a loud laugh and hair to match her name.', 'friendly', 'The road belongs to whoever is willing to fight for it.'),
 (15, 'Slim', 'A thin man in a new hat, leaning where he can watch the door.', 'friendly', 'Never seen you before in my life, friend.'),
-(16, 'Mr. Smith', 'A nervous man at the back table, with a small wooden box.', 'friendly', 'Smith. Just Smith.')
+(16, 'Mr. Smith', 'A nervous man at the back table, with a small wooden box.', 'friendly', 'Smith. Just Smith.'),
+(17, 'Zeke Tuttle', 'A sun-cured old man on an upturned bucket, talking to an empty halter. He stops when you come near, as if the halter had asked for privacy.', 'friendly', 'She''s out.')
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
@@ -673,6 +680,7 @@ ON CONFLICT (id) DO UPDATE SET
 -- ============================================================================
 
 INSERT INTO room_npcs (room_id, npc_definition_id, is_alive, current_health) VALUES
+(1, 17, true, 100),  -- Zeke Tuttle in the Town Square
 (2, 3, true, 100),   -- Bartender Jake in Saloon
 (2, 12, true, 100),  -- Dapper Dan in Saloon
 (2, 14, true, 100),  -- Red in Saloon
