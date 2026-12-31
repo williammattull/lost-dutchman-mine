@@ -74,6 +74,7 @@ def apply_death(
 
     gold_lost = calculate_gold_loss(character.money)
     character.money = Decimal(str(character.money or 0)) - gold_lost
+    character.deaths = (getattr(character, "deaths", 0) or 0) + 1
 
     character.health = RESPAWN_HEALTH
     character.hunger = max(character.hunger, RESPAWN_MIN_HUNGER)

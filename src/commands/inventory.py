@@ -10,6 +10,7 @@ from src.database.models import Character, ItemDefinition, CharacterInventory, R
 from src.server.command_parser import registry, ParsedCommand
 from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter, Colors
+from src.game import jobs
 from src.game.jobs import JOB_ITEMS
 from src.game.inventory import get_inventory_manager, ItemCategory
 from src.game.survival import get_survival_system
@@ -227,7 +228,12 @@ async def cmd_examine(conn: ClientConnection, cmd: ParsedCommand) -> None:
                     break
 
         if not target_item:
-            await conn.send(f"You don't see '{cmd.raw_args}' here.")
+            people = await jobs.get_people(session, character.current_room_id)
+            person = jobs.find_person(people, item_name)
+            await conn.send(
+                person.description if person and person.description
+                else f"You don't see '{cmd.raw_args}' here."
+            )
             return
 
         # Display item info

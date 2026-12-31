@@ -2,9 +2,10 @@
 
 **Status: first draft, for editing.** This says what the game should feel like and why. When a new feature is planned, check it against this page. When a decision changes, change it here first.
 
-Two other documents cover the rest:
+Other documents cover the rest:
 - [PROJECT_PLAN.md](../PROJECT_PLAN.md): what to build, and in what order
 - [current-game-mechanics.md](mechanics/current-game-mechanics.md): what the code does today, with exact numbers (contains spoilers)
+- [characters/zeke-tuttle.md](characters/zeke-tuttle.md): the old-timer at the notice board, who he is and how to write him
 
 Each point is marked:
 - **[Decided]**: chosen or approved while building the game
@@ -37,7 +38,7 @@ Dry frontier humor, played straight. The world is dangerous, and the people in i
 
 | Stage | The player is asking | What the game offers |
 |---|---|---|
-| **First 10 minutes** | What do I do? | The notice board, a short job, a canteen to fill, a first walk into the desert |
+| **First 10 minutes** | What do I do? | Zeke's tale and a first choice, the notice board, a short job, a canteen to fill, a first walk into the desert |
 | **First hour** | How do I make a living? | Panning, fishing, honest jobs, better gear, the first death |
 | **Middle** | How far can I go? | Mines and caves, bounties, traps, the first map pieces |
 | **The hunt** | Where is it? | Four map pieces, the clues, the long walk, the claim |

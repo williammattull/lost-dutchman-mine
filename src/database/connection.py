@@ -22,11 +22,16 @@ UPGRADES = [
     # Staking the Lost Dutchman
     "ALTER TABLE characters ADD COLUMN IF NOT EXISTS "
     "claim_staked BOOLEAN NOT NULL DEFAULT FALSE",
+    # What Zeke Tuttle remembers about each character
+    "ALTER TABLE characters ADD COLUMN IF NOT EXISTS "
+    "met_zeke BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE characters ADD COLUMN IF NOT EXISTS "
+    "deaths INTEGER NOT NULL DEFAULT 0",
     # Dropped canteens keep their water
     "ALTER TABLE room_items ADD COLUMN IF NOT EXISTS water INTEGER",
     "ALTER TABLE room_items ADD COLUMN IF NOT EXISTS "
     "water_tainted BOOLEAN NOT NULL DEFAULT FALSE",
-    # The notice board's people and parcels
+    # The notice board's people and parcels, and Zeke beside it
     """
     INSERT INTO item_definitions (id, name, description, category, weight, base_price, is_stackable) VALUES
     (77, 'Henderson''s Parcel', 'A parcel of bottles wrapped in brown paper, addressed to Doc Morrison.', 'misc', 2.0, NULL, false),
@@ -37,13 +42,14 @@ UPGRADES = [
     INSERT INTO npc_definitions (id, name, description, npc_type, dialogue) VALUES
     (14, 'Red', 'A freight driver with a scar, a loud laugh and hair to match her name.', 'friendly', 'The road belongs to whoever is willing to fight for it.'),
     (15, 'Slim', 'A thin man in a new hat, leaning where he can watch the door.', 'friendly', 'Never seen you before in my life, friend.'),
-    (16, 'Mr. Smith', 'A nervous man at the back table, with a small wooden box.', 'friendly', 'Smith. Just Smith.')
+    (16, 'Mr. Smith', 'A nervous man at the back table, with a small wooden box.', 'friendly', 'Smith. Just Smith.'),
+    (17, 'Zeke Tuttle', 'A sun-cured old man on an upturned bucket, talking to an empty halter. He stops when you come near, as if the halter had asked for privacy.', 'friendly', 'She''s out.')
     ON CONFLICT DO NOTHING
     """,
     """
     INSERT INTO room_npcs (room_id, npc_definition_id, is_alive, current_health)
     SELECT rooms.id, npc_definitions.id, true, 100
-    FROM (VALUES (2, 14), (4, 15), (2, 16)) AS placed (room_id, npc_id)
+    FROM (VALUES (2, 14), (4, 15), (2, 16), (1, 17)) AS placed (room_id, npc_id)
     JOIN rooms ON rooms.id = placed.room_id
     JOIN npc_definitions ON npc_definitions.id = placed.npc_id
     WHERE NOT EXISTS (

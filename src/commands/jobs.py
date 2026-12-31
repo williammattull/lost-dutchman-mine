@@ -1,13 +1,14 @@
 """Commands for the notice board, talking to townsfolk and taking jobs."""
 
 import logging
-from typing import Optional
+from typing import List, Optional, Tuple
 
 from sqlalchemy import select
 
+from src.commands import zeke as zeke_commands
 from src.commands.combat import announce_combat
 from src.database.connection import get_database
-from src.database.models import Character
+from src.database.models import Character, NpcDefinition
 from src.game import jobs, quest
 from src.game.combat import get_combat_system
 from src.game.hints import hint, try_typing
@@ -48,6 +49,7 @@ async def read_board(conn: ClientConnection, cmd: ParsedCommand) -> None:
             await conn.send("There's no notice board here. It stands in the Town Square.")
             return
         gone = await jobs.get_finished_traps(session, character.id)
+        met_zeke = character.met_zeke
 
     number = next((word for word in cmd.args if word.isdecimal()), None)
     await conn.send("")
@@ -56,6 +58,8 @@ async def read_board(conn: ClientConnection, cmd: ParsedCommand) -> None:
         await conn.send("")
         for line in jobs.describe_board(gone):
             await conn.send(line)
+        if not met_zeke:
+            await conn.send(hint("Zeke, on the bucket beside it, can explain how the board works."))
         return
 
     index = int(number) - 1
@@ -78,10 +82,26 @@ async def cmd_talk(conn: ClientConnection, cmd: ParsedCommand) -> None:
     words = cmd.raw_args.lower().split()
     while words and words[0] in FILLER_WORDS:
         words.pop(0)
-    await _talk_to(conn, " ".join(words))
+    await _talk_to(conn, words)
 
 
-async def _talk_to(conn: ClientConnection, name: str) -> None:
+def _find_and_ask(people, words: List[str]) -> Tuple[Optional[NpcDefinition], str]:
+    """Split "zeke about water" into who is meant and the topic."""
+    if "about" in words:
+        split = words.index("about")
+        name, topic = " ".join(words[:split]), " ".join(words[split + 1:])
+    else:
+        name, topic = " ".join(words), ""
+    person = jobs.find_person(people, name)
+    if person is None and len(words) > 1 and not topic:
+        # "ask zeke where is the river"
+        person, topic = jobs.find_person(people, words[0]), " ".join(words[1:])
+    if not name and len(people) == 1:
+        person = people[0]
+    return person, topic
+
+
+async def _talk_to(conn: ClientConnection, words: List[str]) -> None:
     conn.job_offer = None
     async with get_database().session() as session:
         character = await _load_character(session, conn.character_id)
@@ -92,15 +112,15 @@ async def _talk_to(conn: ClientConnection, name: str) -> None:
         if not people:
             await conn.send("There's nobody here to talk to.")
             return
-        person = jobs.find_person(people, name)
-        if not name and len(people) == 1:
-            person = people[0]
+        person, topic = _find_and_ask(people, words)
         if person is None:
             here = ", ".join(p.name for p in people)
             await conn.send(f"Talk to whom? You see: {here}.")
             return
 
-        if person.id == WELLS:
+        if person.id == jobs.ZEKE:
+            lines = None
+        elif person.id == WELLS:
             lines = quest.describe_gazette(await quest.get_pieces(session, character.id))
         else:
             result = await jobs.talk(session, character, person)
@@ -108,6 +128,9 @@ async def _talk_to(conn: ClientConnection, name: str) -> None:
             if result.offer:
                 conn.job_offer = (result.offer, character.current_room_id)
 
+    if lines is None:
+        await zeke_commands.talk(conn, topic)
+        return
     await conn.send("")
     for line in lines:
         await conn.send(line)

@@ -11,9 +11,10 @@ from src.server.command_parser import registry, ParsedCommand
 from src.server.connection import ClientConnection
 from src.server.output_formatter import formatter, Colors
 from src.commands import jobs as jobs_commands
-from src.game import jobs
+from src.game import jobs, quest
 from src.game.advice import add_advice
 from src.game.claim import get_titles
+from src.game.economy import get_economy_manager
 from src.game.inventory import get_inventory_manager
 from src.game.room import get_room_manager
 from src.game.time_system import get_game_time
@@ -76,8 +77,17 @@ async def cmd_look(conn: ClientConnection, cmd: ParsedCommand) -> None:
         people = await jobs.get_people(session, room.id)
         if people:
             names = ", ".join(person.name for person in people)
-            example = people[0].name.split()[-1]
-            await conn.send(f"You see: {names} {try_typing(f'talk {example}')}")
+            await conn.send(f"You see: {names} {try_typing(f'talk {jobs.call_name(people[0])}')}")
+            await conn.send("")
+
+        # Show what LIST is good for here
+        if room.id == quest.GAZETTE_ROOM_ID:
+            offer = "Miss Wells has heard rumors about a lost map."
+        else:
+            shop = await get_economy_manager().get_shop(session, room.id)
+            offer = f"{shop.npc_name} has goods for sale." if shop and shop.sells_items else None
+        if offer:
+            await conn.send(f"{offer} {try_typing('list')}")
             await conn.send("")
 
         # Show items on the ground
@@ -414,7 +424,7 @@ async def cmd_help(conn: ClientConnection, cmd: ParsedCommand) -> None:
     await conn.send("  camp                             - Rest outdoors (slow, risky)")
     await conn.send("")
     await conn.send("Economy:")
-    await conn.send("  list                             - See shop inventory")
+    await conn.send("  list (or shop, browse)           - See what's for sale here")
     await conn.send("  buy <item> [qty]                 - Purchase an item (e.g. buy jerky 5)")
     await conn.send("  sell <item> [qty|all]            - Sell an item (e.g. sell raw fish all)")
     await conn.send("  balance                          - Check your finances")
@@ -430,6 +440,7 @@ async def cmd_help(conn: ClientConnection, cmd: ParsedCommand) -> None:
     await conn.send("People and jobs:")
     await conn.send("  read board, read <number>        - Read the notices in the Town Square")
     await conn.send("  talk <person>                    - Talk to someone")
+    await conn.send("  ask zeke about <topic>           - Ask Zeke, in the Town Square, anything")
     await conn.send("  accept                           - Take the job they offered")
     await conn.send("  jobs                             - Check on your job")
     await conn.send("  abandon                          - Give up your job")

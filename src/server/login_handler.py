@@ -281,7 +281,7 @@ async def handle_registration(conn: ClientConnection) -> bool:
     await conn.send("")
     await conn.send(formatter.success(f"Welcome to Goldfield, {character.name}!"))
     await conn.send(f"For a list of commands {try_typing('help')}")
-    await conn.send(hint("new in town? Start with the notice board in the Town Square."))
+    await conn.send(hint("new in town? Talk to Zeke, the old man by the notice board."))
     await conn.send("")
 
     return True

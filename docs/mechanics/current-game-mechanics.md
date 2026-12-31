@@ -338,7 +338,7 @@ Water: only the single river and the oases. There are no wells.
 | Combat | `attack` (`kill`, `k`, `fight`), `flee` (`run`) |
 | Bounty and health | `wanted`, `bounty`, `effects`, `cure` |
 | Resting | `rest` (`sleep`), `camp` |
-| Jobs | `read board`, `read <number>`, `talk <person>` (`ask`), `accept`, `jobs` (`quests`), `abandon` |
+| Jobs | `read board`, `read <number>`, `talk <person>` (`ask`), `ask zeke about <topic>`, `river`, `parcel`, `accept`, `jobs` (`quests`), `abandon` |
 | Lost Dutchman | `search`, `read map`, `claim`, `fame` |
 | Social | `say` (`'`, `"`), `shout`: both reach **all players**, not just the room |
 | System | `quit` (`q`) |
@@ -436,6 +436,7 @@ New and existing canteens start **full**.
 | Doc Morrison | Doctor's Office (room 9) | Bandages, Antivenom, Healing Tonic, Fatigue Tonic | nothing |
 | The Assayer | Assay Office | Mining Claim Deed | ore |
 
+- `list` shows what is for sale; `shop`, `browse`, `wares` and `goods` do the same. `look` suggests it in every shop and at the Gazette.
 - Shop stock is **infinite**.
 - Buy price = base price. There are no markups or haggling. Shop prices do not change; only assay ore prices do (see section 12).
 - Sell price = **50% of base x condition%**, minimum $0.01.
@@ -645,6 +646,8 @@ A new world uses `WILDERNESS_SEED`, or a random seed if it isn't set. Existing w
 (`src/game/jobs.py`, `src/commands/jobs.py`.)
 
 `read board` in the Town Square lists nine notices and `read <number>` shows one. Notices name someone in town; `talk <person>` hears them out, `accept` takes the job just offered, `jobs` shows progress and `abandon` gives it up. `look` now lists the people in a room.
+
+**Zeke Tuttle** (`src/game/zeke.py`, `src/commands/zeke.py`; written up in [zeke-tuttle.md](../characters/zeke-tuttle.md)) sits by the board. The first `talk zeke` is a speech in six parts, 5 seconds apart: the legend, a hint about the map, survival and a choice of `river` or `parcel`. Typing anything makes him finish at once. After that he gives the most pressing advice for the character's condition, and tells a story when there is nothing urgent. `ask zeke about <topic>` answers a question. `characters.met_zeke` and `characters.deaths` are what he remembers.
 
 Each character has one job at a time, saved in `character_jobs`.
 
