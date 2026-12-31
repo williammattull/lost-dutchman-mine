@@ -11,13 +11,13 @@ import pytest
 from sqlalchemy import select
 
 import src.server.game_loop  # noqa: F401  (registers every command)
-from src.commands import basic, combat as combat_commands, inventory, jobs as job_commands
+from src.commands import basic, combat as combat_commands, economy, inventory, jobs as job_commands
 from src.commands import quest as quest_commands
 from src.database.models import (
     Character, CharacterInventory, CharacterJob, ItemDefinition, NpcDefinition, Player, Room,
     RoomExit, RoomNpc,
 )
-from src.game import jobs
+from src.game import jobs, quest
 from src.game.combat import EnemyType, reset_combat_system
 from src.game.directions import describe_river
 from src.game.hints import hint, try_typing
@@ -27,6 +27,7 @@ from src.world_gen.map_generator import MapGenerator, TerrainType
 
 SEED_SQL = (Path(__file__).parent.parent / "scripts" / "init_db.sql").read_text()
 SQUARE, SALOON, MERCANTILE, LIVERY, SHERIFFS, DOCS, ROAD = 1, 2, 3, 4, 7, 9, 10
+GAZETTE = quest.GAZETTE_ROOM_ID
 KNIFE = 21
 PEOPLE = [
     (jobs.HENDERSON, "Mr. Henderson", MERCANTILE), (jobs.MURPHY, "Old Murphy", LIVERY),
@@ -107,7 +108,7 @@ async def alice(db_session, monkeypatch):
             yield db_session
             await db_session.commit()
 
-    for module in (basic, combat_commands, inventory, job_commands, quest_commands):
+    for module in (basic, combat_commands, economy, inventory, job_commands, quest_commands):
         monkeypatch.setattr(module, "get_database", FakeDatabase)
     wilderness = WildernessManager()
     wilderness._wilderness_map = MapGenerator(seed=42).generate()
@@ -141,6 +142,29 @@ async def test_the_square_points_to_the_board_and_look_shows_people(alice):
     text = await alice.type("look")
     assert "You see: Bartender Jake, Dapper Dan, Red, Mr. Smith (try typing: TALK JAKE)" in text
     assert "READ BOARD" not in text
+
+
+async def test_shops_point_to_the_list(alice, db_session):
+    henderson = await db_session.get(NpcDefinition, jobs.HENDERSON)
+    henderson.npc_type, henderson.sells_items = "shopkeeper", f"[{KNIFE}]"
+    (await db_session.get(ItemDefinition, KNIFE)).base_price = Decimal("3.00")
+    db_session.add(Room(id=GAZETTE, name="Gazette", description="d", room_type="town"))
+    await db_session.commit()
+
+    assert "LIST" not in await alice.type("look")
+    await alice.at(GAZETTE)
+    assert "rumors about a lost map. (try typing: LIST)" in await alice.type("look")
+    await alice.at(MERCANTILE)
+    assert "Mr. Henderson has goods for sale. (try typing: LIST)" in await alice.type("look")
+
+    goods = await alice.type("list")
+    assert "Hunting Knife" in goods and "$3.00" in goods
+    for word in ("shop", "browse", "wares", "goods"):
+        assert await alice.type(word) == goods
+
+    henderson.sells_items = None  # Only buys
+    await db_session.commit()
+    assert "LIST" not in await alice.type("look")
 
 
 async def test_reading_the_board(alice):

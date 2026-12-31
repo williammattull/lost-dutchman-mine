@@ -436,6 +436,7 @@ New and existing canteens start **full**.
 | Doc Morrison | Doctor's Office (room 9) | Bandages, Antivenom, Healing Tonic, Fatigue Tonic | nothing |
 | The Assayer | Assay Office | Mining Claim Deed | ore |
 
+- `list` shows what is for sale; `shop`, `browse`, `wares` and `goods` do the same. `look` suggests it in every shop and at the Gazette.
 - Shop stock is **infinite**.
 - Buy price = base price. There are no markups or haggling. Shop prices do not change; only assay ore prices do (see section 12).
 - Sell price = **50% of base x condition%**, minimum $0.01.
