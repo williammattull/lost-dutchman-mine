@@ -2,9 +2,10 @@
 
 **Status: first draft, for editing.** This says what the game should feel like and why. When a new feature is planned, check it against this page. When a decision changes, change it here first.
 
-Two other documents cover the rest:
+Other documents cover the rest:
 - [PROJECT_PLAN.md](../PROJECT_PLAN.md): what to build, and in what order
 - [current-game-mechanics.md](mechanics/current-game-mechanics.md): what the code does today, with exact numbers (contains spoilers)
+- [characters/zeke-tuttle.md](characters/zeke-tuttle.md): the old-timer at the notice board, who he is and how to write him (planned)
 
 Each point is marked:
 - **[Decided]**: chosen or approved while building the game
