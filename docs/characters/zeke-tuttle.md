@@ -2,7 +2,7 @@
 
 **Status: first draft, for editing. He isn't in the game yet.** Zeke is the crazy old-timer at the notice board. He greets new players, explains the board, and is the person to ask whenever you don't know what to do next.
 
-Part 1 says who he is. Part 2 says how to write and build him. As in the [game design](../game-design.md), points are **[Decided]** or **[Proposed]**. Everything here is **[Proposed]** except what was asked for: a crazy old-timer at the board, who gets new players started with a choice of paths, explains the board, tells anecdotes, and serves as an oracle.
+Part 1 says who he is. Part 2 says how to write and build him. As in the [game design](../game-design.md), points are **[Decided]** or **[Proposed]**. Everything here is **[Proposed]** except what was asked for: a crazy old-timer at the board, who gets new players started with a choice of paths, explains the board, tells anecdotes, and serves as an oracle. At the first meeting he also tells the legend of the Lost Dutchman, gives the first hint about the map, and teaches water and desert survival.
 
 > **The one rule: his stories are nonsense, and his advice is never wrong.**
 
@@ -77,7 +77,7 @@ Every prospector he started out with is dead, most of them from something small:
 
 ## What he is for
 
-1. **Greeter.** Gives a new player a first choice within a minute of arriving.
+1. **Greeter.** Tells a new player the legend, how to stay alive, and two ways to begin.
 2. **Teacher.** Explains the notice board.
 3. **Oracle.** Tells anyone, at any point in the game, what to do next.
 4. **Storyteller.** Gives the town a voice worth coming back to.
@@ -85,7 +85,7 @@ Every prospector he started out with is dead, most of them from something small:
 ## Rules for writing him
 
 1. **Useful first, or useful last, but always useful.** Every speech has one thing the player can act on.
-2. **Three sentences of story at most.** Then the advice, then the suggestion.
+2. **Three sentences of story at most.** Then the advice, then the suggestion. The first meeting is the one exception, and even there each paragraph stays short.
 3. **His advice is always true.** The game already promises this for water, food and medicine. Zeke goes further: it covers everything he tells you to do.
 4. **Never spoil.** He doesn't reveal where the mine is, name a trap, or say which notices are false. He teaches people to judge for themselves.
 5. **He knows only what he could know.** He can see that you're limping or carrying an empty canteen. He hears town gossip. He never quotes numbers such as "health 24".
@@ -97,21 +97,35 @@ Every prospector he started out with is dead, most of them from something small:
 
 ## First meeting
 
-A new player sees him in the square, and the welcome message points to him. `talk zeke` gives:
+A new player sees him in the square, and the welcome message points to him. The first `talk zeke` has five short parts, always in this order: **who he is, the legend, the first hint, staying alive, the choice.**
 
-> The old man looks you over from hat to boots. "New! I can tell. You've still got all your water and all your opinions."
+> The old man looks you over from hat to boots. "New! I can tell. You've still got all your water and all your opinions. Zeke Tuttle. This here's Gertrude." He holds up an empty halter. "She's out."
 >
-> "Zeke Tuttle. This here's Gertrude." He holds up an empty halter. "She's out."
+> **The legend.** "You're here for the Dutchman's mine. Don't fib, everybody is. He'd walk out of those mountains with gold in both pockets, buy the whole Saloon a drink, and never say one word about where he'd been. Then one day he didn't walk out."
 >
-> "I came for one summer, thirty-some summers back. Everyone I came with was stronger than me, and I'm the only one left. Know why? I turn around. Best trick there is. When the canteen's half gone, turn around."
+> "They've been coming ever since. Farmers, bankers, a dentist. Hundreds, all bound to be rich by Sunday. The desert's still got most of them. I found that mine myself once, on a Tuesday. Lost it again by supper."
 >
-> "Now then. Two ways to start in this town. There's gold in the river, for anyone who'll get their knees wet. **Or** there's honest money for carrying a parcel, and you'd never leave the shade. Which'll it be?"
+> **The first hint.** "He left a map, and it got torn in four. You'll want all of it. Start with the old landmarks out there. Folks hid things at them, so *search*, and search again. For the rest, ask Miss Wells at the Gazette. She hears everything."
+>
+> **Staying alive.** "But dead folks find nothing, so listen. Fill your canteen at this well every time you pass. Drink before you're dry. When the water's half gone, turn around, gold or no gold. And carry something to eat. Everyone I came with was stronger than me, and I'm the one who turned around."
+>
+> **The choice.** "Now then. Nobody finds her on their first day. There's gold in the river, for anyone who'll get their knees wet. **Or** there's honest money for carrying a parcel, and you'd never leave the shade. Which'll it be?"
 >
 > (try typing: RIVER or PARCEL)
 
+The bold labels are for this page only. Players don't see them.
+
+**Pacing.** That's about 250 words, far more than anyone else in town says at once. The parts should arrive one at a time, a few seconds apart, so it feels like listening and not reading. Typing anything skips ahead: he finishes at once and the player loses nothing.
+
+**Hearing it again.** `ask zeke about the legend`, `the map` or `water` repeats that part. The whole speech is told only once.
+
+**What it gives away.** The hint covers one piece of the four, the one at the landmarks. It repeats what the Gazette and the ghost notice already say, so it points and doesn't spoil. He doesn't say how the other three are found.
+
+**What's true.** Everything about the map, landmarks, water and food. The Dutchman's habits and Zeke's Tuesday are legend, and nobody in the game ever settles them.
+
 ### The two paths
 
-Both begin next door at the Mercantile, so neither choice is wrong. Choosing only gives directions. It locks nothing, and a player can ask about the other one afterwards.
+The mine is the long road. These are the first steps on it: both earn money for the gear the search needs. Both begin next door at the Mercantile, so neither choice is wrong. Choosing only gives directions. It locks nothing, and a player can ask about the other one afterwards.
 
 | | **River**: the gambler's start | **Parcel**: the careful start |
 |---|---|---|
@@ -187,7 +201,7 @@ Two samples:
 
 | Ask about | Main point |
 |---|---|
-| water | The well is free and clean. The river is free and might poison you |
+| water, the desert | Fill at the well, which is free and clean. Drink before you're dry, and turn back at half. The river is free and might poison you |
 | food | Henderson sells it. A fish can be eaten as it is |
 | river, gold | Buy a pan, and move along when a spot wears out |
 | mines, caves | Pickaxe for both, lantern for caves. The roof sometimes comes down |
@@ -196,7 +210,8 @@ Two samples:
 | bandits, snakes | It's worse at night. Bring a gun, bandages and antivenom, and there's no shame in running |
 | dying | You wake up at the Doc's with a quarter of your purse gone. What's in the bank is safe |
 | rest | The Saloon for a price, or camp for free and take your chances |
-| the map, the Dutchman | Four pieces, and Miss Wells hears the rumors |
+| the legend, the Dutchman | The tale from the first meeting |
+| the map | Four pieces. Search the landmarks for one, and ask Miss Wells about the rest |
 | the board, jobs | As above |
 | Gertrude | A different story every time |
 | anyone in town | One line of gossip, from the table in Part 1 |
@@ -219,7 +234,7 @@ These leave a careful player warned and a careless one free to go, as the fairne
 
 Told when a player needs nothing. Each one hides a true lesson.
 
-1. **The half canteen.** "Old Pruitt drank his last drop looking at the river. Beautiful view, he said. He was a mile off. I start home at half."
+1. **The half canteen.** "Old Pruitt drank his last drop looking at the river. Beautiful view, he said. He was a mile off. Gertrude carried his hat home."
    *Turn back while you still have water.*
 2. **The scorcher.** "One day it got so hot my shadow went home without me. I drank double and still came back a raisin."
    *Hot weather makes you thirstier.*
@@ -246,6 +261,7 @@ What he would need, once this page is agreed:
 - One saved fact for each character: whether they have met him. Everything else he notices is already known to the game
 - `ask <person> about <topic>`, which could later work for the rest of the town
 - `river` and `parcel` as answers, only while he is waiting for one
+- A speech told in parts, which typing can skip. Camping already works in a similar way
 - The welcome message and the notice board both pointing to him
 - Tests that his advice stays true. For example, if the price of a bed changes, his line must change with it
 
@@ -256,5 +272,6 @@ Everything he says is written in advance. He isn't connected to an AI model, so 
 1. **Is the name right?** It has to differ from everyone else in town, so that `talk zeke` can only mean him.
 2. **Is Gertrude his mule?** It explains a joke already on the board, and gives him something to want.
 3. **Can she ever be found?** A long search for a lost mule would suit the game, and burros are already planned. Nothing here depends on it.
-4. **Are river and parcel the right first two paths?** A third could be the legend itself, by way of Miss Wells, but two is an easier choice for a newcomer.
-5. **Should he stay in the square,** or could players sometimes meet him in the desert?
+4. **Are river and parcel the right first two paths?** The legend is now part of the speech, so it doesn't need a path of its own.
+5. **Is one hint right?** He could name what all four pieces need, but then Miss Wells would have nothing left to tell.
+6. **Should he stay in the square,** or could players sometimes meet him in the desert?
