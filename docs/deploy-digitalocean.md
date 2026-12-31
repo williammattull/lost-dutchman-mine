@@ -310,6 +310,16 @@ Old images pile up over time. This removes the unused ones:
 sudo docker image prune -f
 ```
 
+### Delete a player
+
+This removes one account and everything about its character for good, so they can start again. Ask them to `quit` first.
+
+```bash
+sudo COMPOSE_FILE=compose.prod.yaml ./scripts/reset_player.sh alice
+```
+
+Leave out the username to list the players.
+
 ### Restore a backup
 
 **This replaces the current world.** Everything since the backup is lost to players, including new accounts. The replaced world is kept until you delete it in the last step.
